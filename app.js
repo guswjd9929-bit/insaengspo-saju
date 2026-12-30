@@ -1247,14 +1247,25 @@
 
   // ?key=... / #key=... — grabbed once at load and stripped from the address
   // bar before anything else, so the key never lingers in shares or captures.
+  // ?unlock=1 (used by the Gumroad receipt link) auto-opens the key box.
+  var URL_FLAGS = { autoUnlock: false };
   function captureUrlKey() {
     var key = '';
     try {
-      if (location.search && location.search.indexOf('key=') >= 0) {
+      if (location.search && (location.search.indexOf('key=') >= 0 || location.search.indexOf('unlock') >= 0)) {
         var sp = new URLSearchParams(location.search);
+        var touched = false;
         if (sp.has('key')) {
           key = (sp.get('key') || '').trim();
           sp.delete('key');
+          touched = true;
+        }
+        if (sp.has('unlock')) {
+          URL_FLAGS.autoUnlock = true;
+          sp.delete('unlock');
+          touched = true;
+        }
+        if (touched) {
           var q = sp.toString();
           history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + (location.hash || ''));
         }
@@ -1403,6 +1414,7 @@
       $('#viewHome').classList.remove('hidden');
     }
     if (urlKey) autoVerifyUrlKey(urlKey);
+    else if (URL_FLAGS.autoUnlock && !state.unlocked) openModal('keyModal');
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
