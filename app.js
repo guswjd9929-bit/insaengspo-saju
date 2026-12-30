@@ -19,8 +19,17 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
   };
 
+  // Initial language: an explicit tap on the EN · 한 toggle wins;
+  // otherwise a Korean browser starts in Korean, everyone else in English.
+  function detectInitialLang() {
+    var saved = LS.get('insaengspo_lang', '');
+    if (saved === 'ko' || saved === 'en') return saved;
+    var nav = navigator.language || (navigator.languages && navigator.languages[0]) || '';
+    return String(nav).toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en';
+  }
+
   var state = {
-    lang: LS.get('insaengspo_lang', 'en') === 'ko' ? 'ko' : 'en',
+    lang: detectInitialLang(),
     showHanja: LS.get('insaengspo_hanja', '0') === '1',
     unlocked: LS.get('insaengspo_unlocked', '0') === '1',
     chart: null,
@@ -118,7 +127,11 @@
       el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
     });
     var dk = $('#disclaimerKo');
-    if (dk) dk.textContent = t('disclaimerKo');
+    if (dk) {
+      var dkText = t('disclaimerKo');
+      dk.textContent = dkText;
+      dk.hidden = !dkText;
+    }
     $$('#langToggle .lang-opt').forEach(function (el) {
       el.classList.toggle('is-active', el.getAttribute('data-lang') === state.lang);
     });
@@ -582,7 +595,7 @@
       y2027Keyword: L(C.year2027[dm].kw),
       y2027Sub: isKo ? '나의 2027 키워드 · 2027.2.4 입춘부터' : 'Your 2027 keyword · begins Feb 4, 2027',
       footer: isKo ? '인생스포 · Korean Saju' : 'Insaengspo · Korean Saju · 인생스포',
-      disclaimer: isKo ? '반영·오락 목적의 안내이며 의료·법률·재무 조언이 아닙니다.' : 'For reflection & entertainment purposes only.',
+      disclaimer: isKo ? '자기 성찰과 오락 목적의 안내이며 의료·법률·재무 조언이 아닙니다.' : 'For reflection & entertainment purposes only.',
       disclaimer2: isKo ? 'For reflection & entertainment only — not medical, legal or financial advice.' : 'Not medical, legal, or financial advice.'
     };
   }

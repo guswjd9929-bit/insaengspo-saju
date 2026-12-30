@@ -2,7 +2,7 @@
  * sw.js — Insaengspo service worker (offline app shell)
  * Cache-first for the static shell; everything is same-origin and versioned.
  */
-const CACHE_NAME = 'insaengspo-shell-v1.2.0';
+const CACHE_NAME = 'insaengspo-shell-v1.3.0';
 
 const SHELL = [
   './',
