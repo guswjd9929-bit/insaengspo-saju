@@ -960,7 +960,7 @@
     m.hidden = false;
     document.body.style.overflow = 'hidden';
     if (id === 'keyModal') {
-      var demo = CFG.workerVerifyUrl ? null : CFG.demoKey;
+      var demo = (CFG.workerVerifyUrl || !CFG.demoKey) ? null : CFG.demoKey;
       $('#keyDemoNote').hidden = !demo;
       if (demo) $('#demoKeyLabel').textContent = demo;
       $('#keyMsg').textContent = '';

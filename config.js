@@ -23,13 +23,13 @@ window.INSAENGSPO_CONFIG = {
 
   // Cloudflare Worker endpoint that proxies Gumroad's
   // POST https://api.gumroad.com/v2/licenses/verify
-  // Expected contract:
-  //   POST { "license_key": "..." }  →  { "success": true, "refunded": false, "chargebacked": false }
-  //   (or { "success": false, "message": "..." })
-  workerVerifyUrl: '',
+  // Contract (see /worker/README.md):
+  //   POST { "license_key": "..." }  →  { "success": true, "refunded": false, "chargebacked": false, "tier": "forecast" | "bundle" }
+  //   (or { "success": false, "refunded": ..., "chargebacked": ..., "message": "..." })
+  workerVerifyUrl: 'https://insaengspo-license-verify.guswjd9929.workers.dev/',
 
-  // Local demo key used only while workerVerifyUrl is empty (preview build).
-  demoKey: 'INSAENGSPO-DEMO',
+  // Local demo key used only while workerVerifyUrl is empty. Closed in production.
+  demoKey: '',
 
   // Optional canonical site URL used for "Copy link" fallback (e.g. GitHub Pages).
   siteUrl: 'https://guswjd9929-bit.github.io/insaengspo-saju'
