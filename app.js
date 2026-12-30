@@ -136,6 +136,7 @@
       el.classList.toggle('is-active', el.getAttribute('data-lang') === state.lang);
     });
     buildCitySelect();
+    buildDateSelects();
     buildProducts();
     buildArtGalleries();
     updateDstRow();
@@ -163,6 +164,96 @@
     sel.value = cityById(current).id;
   }
 
+  // ─────────────────────────────────────────────────────────────
+  //  Birthday picker — Year · Month · Day selects (mobile friendly)
+  // ─────────────────────────────────────────────────────────────
+  var MIN_BIRTH_YEAR = 1920;
+  var MAX_BIRTH_YEAR = 2035;
+
+  // Days in a month. When the year is not picked yet, use a leap year so
+  // February still offers the 29th; the day list is clamped once a year is set.
+  function daysInMonth(y, m) {
+    if (!m) return 31;
+    var yy = y || 2024;
+    return new Date(yy, m, 0).getDate();
+  }
+
+  function currentDateValues() {
+    var ySel = $('#birthYear'), mSel = $('#birthMonth'), dSel = $('#birthDay');
+    return {
+      y: ySel ? ySel.value : '',
+      m: mSel ? mSel.value : '',
+      d: dSel ? dSel.value : ''
+    };
+  }
+
+  function buildDateSelects(keep) {
+    var ySel = $('#birthYear'), mSel = $('#birthMonth'), dSel = $('#birthDay');
+    if (!ySel || !mSel || !dSel) return;
+    var cur = keep || currentDateValues();
+
+    // Year: newest first (current year → 1920) so a 1940s–1970s birthday is
+    // only a short scroll away instead of dozens of calendar taps.
+    var top = new Date().getFullYear();
+    if (cur.y) top = Math.max(top, Number(cur.y));
+    top = Math.min(top, MAX_BIRTH_YEAR);
+    var yHtml = '<option value="">' + esc(t('yearLabel')) + '</option>';
+    for (var y = top; y >= MIN_BIRTH_YEAR; y--) {
+      yHtml += '<option value="' + y + '">' + (state.lang === 'ko' ? y + '년' : String(y)) + '</option>';
+    }
+    ySel.innerHTML = yHtml;
+    ySel.value = (cur.y && Number(cur.y) >= MIN_BIRTH_YEAR && Number(cur.y) <= top) ? String(Number(cur.y)) : '';
+
+    // Month
+    var mHtml = '<option value="">' + esc(t('monthLabel')) + '</option>';
+    for (var m = 1; m <= 12; m++) {
+      var ml = state.lang === 'ko' ? m + '월' : MONTHS_EN[m - 1] + ' (' + m + ')';
+      mHtml += '<option value="' + pad2(m) + '">' + ml + '</option>';
+    }
+    mSel.innerHTML = mHtml;
+    mSel.value = (cur.m && Number(cur.m) >= 1 && Number(cur.m) <= 12) ? pad2(Number(cur.m)) : '';
+
+    ySel.setAttribute('aria-label', t('labelDate') + ' ' + t('yearLabel'));
+    mSel.setAttribute('aria-label', t('labelDate') + ' ' + t('monthLabel'));
+    dSel.setAttribute('aria-label', t('labelDate') + ' ' + t('dayLabel'));
+
+    refreshDaySelect(cur.d);
+  }
+
+  function refreshDaySelect(desiredDay) {
+    var ySel = $('#birthYear'), mSel = $('#birthMonth'), dSel = $('#birthDay');
+    if (!dSel) return;
+    var y = Number((ySel && ySel.value) || 0);
+    var m = Number((mSel && mSel.value) || 0);
+    var maxD = daysInMonth(y, m);
+    var want = desiredDay !== undefined && desiredDay !== null ? Number(desiredDay || 0) : Number(dSel.value || 0);
+    // Safe clamp: 31 → 30/29/28 when the month or year changes
+    if (want > maxD) want = maxD;
+    var dHtml = '<option value="">' + esc(t('dayLabel')) + '</option>';
+    for (var d = 1; d <= maxD; d++) {
+      dHtml += '<option value="' + pad2(d) + '">' + (state.lang === 'ko' ? d + '일' : String(d)) + '</option>';
+    }
+    dSel.innerHTML = dHtml;
+    dSel.value = want ? pad2(want) : '';
+    refreshDateSelectStyle();
+    syncBirthDate();
+  }
+
+  function refreshDateSelectStyle() {
+    ['#birthYear', '#birthMonth', '#birthDay'].forEach(function (sel) {
+      var el = $(sel);
+      if (el) el.classList.toggle('is-placeholder', !el.value);
+    });
+  }
+
+  function syncBirthDate() {
+    var hidden = $('#birthDate');
+    if (!hidden) return;
+    var y = $('#birthYear'), m = $('#birthMonth'), d = $('#birthDay');
+    hidden.value = (y && y.value && m && m.value && d && d.value)
+      ? y.value + '-' + m.value + '-' + d.value : '';
+  }
+
   function updateDstRow() {
     var city = cityById($('#birthPlace').value || 'seoul');
     var row = $('#dstRow');
@@ -172,20 +263,25 @@
     } else {
       row.classList.remove('hidden');
     }
-    // Time-unknown disables the time input visually
+    // Time-unknown disables the time input visually; the solar-time row is
+    // hidden with it because there is no hour pillar to adjust.
     var unknown = $('#timeUnknown').checked;
     $('#birthTime').disabled = unknown;
     $('#timeField').style.opacity = unknown ? '0.45' : '1';
+    var tstRow = $('#tstRow');
+    if (tstRow) tstRow.classList.toggle('hidden', unknown);
   }
 
   function readForm() {
-    var dateVal = $('#birthDate').value;
+    var ySel = $('#birthYear'), mSel = $('#birthMonth'), dSel = $('#birthDay');
+    var y = Number((ySel && ySel.value) || 0);
+    var m = Number((mSel && mSel.value) || 0);
+    var d = Number((dSel && dSel.value) || 0);
     var unknown = $('#timeUnknown').checked;
     var timeVal = $('#birthTime').value;
-    if (!dateVal) return { error: t('errDate') };
-    var parts = dateVal.split('-').map(Number);
-    var y = parts[0], m = parts[1], d = parts[2];
-    if (!y || y < 1920 || y > 2035) return { error: t('errRange') };
+    if (!y || !m || !d) return { error: t('errDate') };
+    if (y < MIN_BIRTH_YEAR || y > MAX_BIRTH_YEAR) return { error: t('errRange') };
+    if (d > daysInMonth(y, m)) return { error: t('errDate') };
     var h = 12, min = 0;
     if (!unknown) {
       if (!timeVal) return { error: t('errTime') };
@@ -206,7 +302,11 @@
   }
 
   function fillFormFromInput(inp) {
-    $('#birthDate').value = inp.y + '-' + pad2(inp.m) + '-' + pad2(inp.d);
+    if ($('#birthYear') && $('#birthMonth') && $('#birthDay')) {
+      buildDateSelects({ y: String(inp.y), m: pad2(inp.m), d: pad2(inp.d) });
+    } else {
+      $('#birthDate').value = inp.y + '-' + pad2(inp.m) + '-' + pad2(inp.d);
+    }
     $('#birthPlace').value = cityById(inp.cityId).id;
     updateDstRow();
     $('#timeUnknown').checked = !!inp.unknownTime;
@@ -1046,6 +1146,9 @@
   // ─────────────────────────────────────────────────────────────
   function bind() {
     $('#birthForm').addEventListener('submit', onSubmit);
+    $('#birthYear').addEventListener('change', function () { refreshDaySelect(); });
+    $('#birthMonth').addEventListener('change', function () { refreshDaySelect(); });
+    $('#birthDay').addEventListener('change', function () { refreshDateSelectStyle(); syncBirthDate(); });
     $('#timeUnknown').addEventListener('change', updateDstRow);
     $('#birthPlace').addEventListener('change', updateDstRow);
 

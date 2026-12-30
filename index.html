@@ -53,11 +53,18 @@
       <form id="birthForm" class="card form-card" novalidate>
         <h2 class="card-title" data-i18n="formTitle"></h2>
 
-        <div class="field-row">
-          <label class="field" for="birthDate">
-            <span class="field-label" data-i18n="labelDate"></span>
-            <input type="date" id="birthDate" name="birthDate" min="1920-01-01" max="2035-12-31" autocomplete="bday" required>
-          </label>
+        <div class="field" role="group" aria-labelledby="dateLabel">
+          <span class="field-label" id="dateLabel" data-i18n="labelDate"></span>
+          <div class="date-selects">
+            <select id="birthYear" name="birthYear" autocomplete="bday-year" aria-label="Year"></select>
+            <select id="birthMonth" name="birthMonth" autocomplete="bday-month" aria-label="Month"></select>
+            <select id="birthDay" name="birthDay" autocomplete="bday-day" aria-label="Day"></select>
+          </div>
+          <!-- Hidden combined YYYY-MM-DD value kept for compatibility (URL hash / share / legacy scripts) -->
+          <input type="hidden" id="birthDate" name="birthDate">
+        </div>
+
+        <div class="field-row field-row-time">
           <label class="field" for="birthTime" id="timeField">
             <span class="field-label" data-i18n="labelTime"></span>
             <input type="time" id="birthTime" name="birthTime">
@@ -80,7 +87,7 @@
           <select id="birthPlace" name="birthPlace"></select>
         </label>
 
-        <label class="check" for="tstCheck">
+        <label class="check" for="tstCheck" id="tstRow">
           <input type="checkbox" id="tstCheck" checked>
           <span class="check-mark" aria-hidden="true"></span>
           <span class="check-text">

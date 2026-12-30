@@ -309,6 +309,23 @@ select {
 }
 select option { background: #0E1428; color: #F7F3EA; }
 
+/* ── Birthday picker: Year · Month · Day selects ──────────────────── */
+.date-selects {
+  display: grid;
+  grid-template-columns: 1.08fr 1.13fr 0.84fr;
+  gap: 8px;
+}
+.date-selects select {
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 26px 12px 10px;
+  background-position: right 8px center;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.date-selects select.is-placeholder { color: var(--muted); }
+.field-row-time { margin-top: 12px; }
+
 input:-webkit-autofill { -webkit-text-fill-color: var(--cream); transition: background-color 99999s; }
 input[type="time"]:disabled { opacity: 0.4; }
 
@@ -1585,6 +1602,8 @@ html[lang="ko"] .lock-title { font-size: 22px; }
   .pillar-sub { font-size: 9.5px; }
   .dm-title { font-size: 33px; }
   .field-row { gap: 8px; }
+  .date-selects { gap: 6px; }
+  .date-selects select { padding: 12px 22px 12px 8px; background-position: right 6px center; font-size: 14px; }
 }
 
 /* ── Motion preferences ───────────────────────────────────────────── */
