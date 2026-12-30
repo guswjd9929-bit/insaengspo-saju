@@ -1518,8 +1518,97 @@ html[lang="ko"] .art-lightbox-desc { line-height: 1.7; }
 }
 .modal-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: var(--cream-dim); }
 .modal-input { margin-top: 14px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* License modal: 2-step guide + input with one-tap Paste */
+.key-steps {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: keystep;
+  display: grid;
+  gap: 8px;
+}
+.key-steps li {
+  counter-increment: keystep;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--cream-dim);
+}
+.key-steps li::before {
+  content: counter(keystep);
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #171126;
+  background: linear-gradient(135deg, #F1DCAE 0%, #D8B46A 46%, #BF9348 100%);
+}
+.key-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 14px;
+}
+.key-input-row .modal-input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  margin-top: 0;
+}
+.key-paste-btn {
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 13px;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+html[lang="ko"] .key-paste-btn { letter-spacing: -0.01em; word-break: keep-all; }
 .modal-msg { min-height: 18px; margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: #FFB4A2; }
 .modal-msg.ok { color: #A8E6B8; }
+.modal-msg.hint { color: var(--cream-dim); }
+
+/* Welcome banner shown right after a license key is verified */
+.unlock-welcome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid rgba(168, 230, 184, 0.38);
+  background: rgba(168, 230, 184, 0.09);
+  color: #D6F3DE;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.unlock-welcome[hidden] { display: none; }
+.unlock-welcome-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(168, 230, 184, 0.2);
+  color: #A8E6B8;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
 .modal-panel > .btn { margin-top: 12px; }
 .demo-note {
   margin-top: 14px;

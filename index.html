@@ -247,6 +247,10 @@
           <div class="unlocked-head">
             <span class="chip chip-unlocked" data-i18n="unlocked"></span>
           </div>
+          <div class="unlock-welcome" id="unlockWelcome" hidden>
+            <span class="unlock-welcome-icon" aria-hidden="true">✓</span>
+            <span data-i18n="unlockWelcome"></span>
+          </div>
           <p class="fine" data-i18n="unlockedNote"></p>
           <ol class="month-list" id="monthList"></ol>
           <p class="fine" data-i18n="monthNote"></p>
@@ -336,8 +340,14 @@
     <button class="modal-close" type="button" data-close="keyModal" aria-label="Close">×</button>
     <p class="eyebrow" data-i18n="modalTitle"></p>
     <h2 id="keyModalTitle" data-i18n="modalKeyTitle"></h2>
-    <p class="modal-desc" data-i18n="modalKeyDesc"></p>
-    <input class="modal-input" id="licenseInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="modalKeyPlaceholder">
+    <ol class="key-steps">
+      <li data-i18n="modalKeyStep1"></li>
+      <li data-i18n="modalKeyStep2"></li>
+    </ol>
+    <div class="key-input-row">
+      <input class="modal-input" id="licenseInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="modalKeyPlaceholder">
+      <button class="btn btn-ghost key-paste-btn" id="pasteKeyBtn" type="button" data-i18n="modalKeyPaste"></button>
+    </div>
     <p class="modal-msg" id="keyMsg" role="alert" aria-live="polite"></p>
     <button class="btn btn-gold btn-block" id="verifyBtn" type="button" data-i18n="modalKeyBtn"></button>
     <div class="demo-note" id="keyDemoNote" hidden>

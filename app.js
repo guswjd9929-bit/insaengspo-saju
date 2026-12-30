@@ -28,10 +28,13 @@
     return String(nav).toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en';
   }
 
+  var LAST_INPUT_KEY = 'insaengspo_last_input';
+
   var state = {
     lang: detectInitialLang(),
     showHanja: LS.get('insaengspo_hanja', '0') === '1',
     unlocked: LS.get('insaengspo_unlocked', '0') === '1',
+    unlockWelcome: false,
     chart: null,
     input: null
   };
@@ -324,6 +327,7 @@
     errEl.textContent = '';
     state.input = res.input;
     state.chart = E.calc(state.input);
+    saveLastInput(state.input);
     saveHash();
     showResult();
   }
@@ -382,9 +386,64 @@
       fillFormFromInput(inverse);
       state.input = inverse;
       state.chart = E.calc(inverse);
+      saveLastInput(inverse);
       showResult();
       return true;
     } catch (e) { return false; }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Last input (localStorage) — returning from checkout keeps the birthday
+  //  Stored only on this device; nothing is ever sent anywhere.
+  // ─────────────────────────────────────────────────────────────
+  function saveLastInput(inp) {
+    if (!inp) return;
+    var slim = {
+      y: inp.y, m: inp.m, d: inp.d,
+      h: inp.unknownTime ? 12 : inp.h,
+      min: inp.unknownTime ? 0 : inp.min,
+      unknownTime: !!inp.unknownTime,
+      cityId: inp.cityId || 'seoul',
+      useTST: !!inp.useTST,
+      dst: !!inp.dst
+    };
+    LS.set(LAST_INPUT_KEY, JSON.stringify(slim));
+  }
+
+  function loadLastInput() {
+    var raw = LS.get(LAST_INPUT_KEY, '');
+    if (!raw) return null;
+    try {
+      var p = JSON.parse(raw);
+      var y = Number(p.y), m = Number(p.m), d = Number(p.d);
+      if (!y || !m || !d || y < MIN_BIRTH_YEAR || y > MAX_BIRTH_YEAR) return null;
+      if (m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m)) return null;
+      var city = cityById(p.cityId || 'seoul');
+      var unknown = !!p.unknownTime;
+      var h = unknown ? 12 : Number(p.h);
+      var min = unknown ? 0 : Number(p.min);
+      if (!unknown && (isNaN(h) || isNaN(min) || h < 0 || h > 23 || min < 0 || min > 59)) return null;
+      return {
+        y: y, m: m, d: d, h: h, min: min, unknownTime: unknown,
+        cityId: city.id, utcOffsetMin: city.utc, longitude: city.lon,
+        useTST: p.useTST !== false && city.lon !== null && city.lon !== undefined,
+        dst: !!p.dst && !!city.dst
+      };
+    } catch (e) { return null; }
+  }
+
+  // Restore the last chart when the page is revisited without a URL hash
+  // (e.g. coming back from Gumroad checkout). The "Edit birth details" button
+  // still opens the prefilled form so another birthday can be entered.
+  function restoreLastInput() {
+    var last = loadLastInput();
+    if (!last) return false;
+    fillFormFromInput(last);
+    state.input = last;
+    state.chart = E.calc(last);
+    saveHash();
+    showResult();
+    return true;
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -592,6 +651,8 @@
     if (state.unlocked) {
       locked.classList.add('hidden');
       unlocked.classList.remove('hidden');
+      var wb = $('#unlockWelcome');
+      if (wb) wb.hidden = !state.unlockWelcome;
       renderMonths2027();
     } else {
       locked.classList.remove('hidden');
@@ -1091,36 +1152,32 @@
     m.hidden = true;
     if ($$('.modal:not([hidden])').length === 0) document.body.style.overflow = '';
   }
-  function setKeyMsg(msg, ok) {
+  function setKeyMsg(msg, kind) {
     var el = $('#keyMsg');
     el.textContent = msg;
-    el.className = 'modal-msg' + (ok ? ' ok' : '');
+    el.className = 'modal-msg' + (kind === true || kind === 'ok' ? ' ok' : (kind === 'hint' ? ' hint' : ''));
   }
 
-  function unlockSuccess() {
+  function unlockSuccess(opts) {
+    opts = opts || {};
     state.unlocked = true;
+    state.unlockWelcome = true;
     LS.set('insaengspo_unlocked', '1');
     closeModal('keyModal');
     if (state.chart) render2027();
-    showToast(t('modalKeyOk'));
+    showToast(opts.auto ? t('autoKeyOkToast') : t('modalKeyOk'));
   }
 
-  async function verifyLicense() {
-    var input = $('#licenseInput');
-    var key = (input.value || '').trim();
-    if (!key) { setKeyMsg(t('modalKeyErrEmpty')); return; }
+  // Shared Cloudflare Worker verification. Resolves to
+  // { ok: true, tier } or { ok: false, reason: 'invalid' | 'refunded' | 'network' }
+  async function verifyKeyWithWorker(key) {
     var url = CFG.workerVerifyUrl;
     if (!url) {
-      if (String(CFG.demoKey || '').toUpperCase() === key.toUpperCase()) {
-        unlockSuccess();
-      } else {
-        setKeyMsg(t('modalKeyErrInvalid'));
+      if (CFG.demoKey && String(CFG.demoKey).toUpperCase() === String(key).toUpperCase()) {
+        return { ok: true, tier: 'demo' };
       }
-      return;
+      return { ok: false, reason: 'invalid' };
     }
-    var btn = $('#verifyBtn');
-    btn.disabled = true;
-    setKeyMsg('');
     try {
       var res = await fetch(url, {
         method: 'POST',
@@ -1129,16 +1186,110 @@
       });
       var data = await res.json();
       if (data && data.success && !data.refunded && !data.chargebacked) {
-        unlockSuccess();
-      } else if (data && (data.refunded || data.chargebacked)) {
-        setKeyMsg(t('modalKeyErrRefunded'));
-      } else {
-        setKeyMsg(t('modalKeyErrInvalid'));
+        return { ok: true, tier: data.tier || '' };
       }
+      if (data && (data.refunded || data.chargebacked)) {
+        return { ok: false, reason: 'refunded' };
+      }
+      return { ok: false, reason: 'invalid' };
     } catch (e) {
-      setKeyMsg(t('modalKeyErrNetwork'));
+      return { ok: false, reason: 'network' };
     }
+  }
+
+  async function verifyLicense() {
+    var input = $('#licenseInput');
+    var key = (input.value || '').trim();
+    if (!key) { setKeyMsg(t('modalKeyErrEmpty')); return; }
+    var btn = $('#verifyBtn');
+    btn.disabled = true;
+    setKeyMsg('');
+    var res = await verifyKeyWithWorker(key);
     btn.disabled = false;
+    if (res.ok) {
+      unlockSuccess({ auto: false, tier: res.tier });
+    } else if (res.reason === 'refunded') {
+      setKeyMsg(t('modalKeyErrRefunded'));
+    } else if (res.reason === 'network') {
+      setKeyMsg(t('modalKeyErrNetwork'));
+    } else {
+      setKeyMsg(t('modalKeyErrInvalid'));
+    }
+  }
+
+  // One-tap Paste (navigator.clipboard.readText). If the browser blocks
+  // clipboard access, quietly focus the box and show a calm hint instead.
+  async function pasteLicenseKey() {
+    var input = $('#licenseInput');
+    if (!input) return;
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      input.focus();
+      setKeyMsg(t('modalKeyPasteDenied'), 'hint');
+      return;
+    }
+    try {
+      var text = String(await navigator.clipboard.readText()).trim();
+      if (!text) {
+        input.focus();
+        setKeyMsg(t('modalKeyPasteEmpty'), 'hint');
+        return;
+      }
+      var m = text.match(/[?&#]key=([^&\s#]+)/);
+      if (m) { try { text = decodeURIComponent(m[1]); } catch (e) { /* keep raw */ } }
+      input.value = text;
+      input.focus();
+      setKeyMsg('');
+    } catch (e) {
+      input.focus();
+      setKeyMsg(t('modalKeyPasteDenied'), 'hint');
+    }
+  }
+
+  // ?key=... / #key=... — grabbed once at load and stripped from the address
+  // bar before anything else, so the key never lingers in shares or captures.
+  function captureUrlKey() {
+    var key = '';
+    try {
+      if (location.search && location.search.indexOf('key=') >= 0) {
+        var sp = new URLSearchParams(location.search);
+        if (sp.has('key')) {
+          key = (sp.get('key') || '').trim();
+          sp.delete('key');
+          var q = sp.toString();
+          history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + (location.hash || ''));
+        }
+      }
+      var h = location.hash || '';
+      if (h.indexOf('key=') >= 0) {
+        if (h.indexOf('#key=') === 0) {
+          key = key || decodeURIComponent(h.slice(5).split('&')[0] || '').trim();
+          history.replaceState(null, '', location.pathname + location.search);
+        } else if (h.indexOf('#/r/') === 0 && h.indexOf('?') > 0) {
+          var hq = new URLSearchParams(h.slice(h.indexOf('?') + 1));
+          if (hq.has('key')) {
+            key = key || (hq.get('key') || '').trim();
+            hq.delete('key');
+            var rest = hq.toString();
+            history.replaceState(null, '', location.pathname + location.search + h.slice(0, h.indexOf('?')) + (rest ? '?' + rest : ''));
+          }
+        }
+      }
+    } catch (e) { /* history / URL API unavailable */ }
+    return key;
+  }
+
+  async function autoVerifyUrlKey(key) {
+    var res = await verifyKeyWithWorker(key);
+    if (res.ok) {
+      unlockSuccess({ auto: true, tier: res.tier });
+      return;
+    }
+    openModal('keyModal');
+    var inp = $('#licenseInput');
+    if (inp) inp.value = key;
+    if (res.reason === 'refunded') setKeyMsg(t('modalKeyErrRefunded'));
+    else if (res.reason === 'network') setKeyMsg(t('modalKeyErrNetwork'));
+    else setKeyMsg(t('modalKeyUrlErrInvalid'));
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -1174,6 +1325,7 @@
     $('#haveKeyBtn').addEventListener('click', function () { openModal('keyModal'); });
     $('#shopKeyBtn').addEventListener('click', function () { openModal('keyModal'); });
     $('#verifyBtn').addEventListener('click', verifyLicense);
+    $('#pasteKeyBtn').addEventListener('click', pasteLicenseKey);
     $('#licenseInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); verifyLicense(); }
     });
@@ -1239,14 +1391,18 @@
 
   function init() {
     $('#hanjaToggle').checked = state.showHanja;
+    var urlKey = captureUrlKey();
     applyLanguage();
     bind();
     registerSW();
-    if (!restoreHash()) {
+    var restored = restoreHash();
+    if (!restored) restored = restoreLastInput();
+    if (!restored) {
       // Show home view by default
       $('#viewResult').classList.add('hidden');
       $('#viewHome').classList.remove('hidden');
     }
+    if (urlKey) autoVerifyUrlKey(urlKey);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
