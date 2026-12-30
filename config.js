@@ -15,10 +15,10 @@ window.INSAENGSPO_CONFIG = {
   // Gumroad product links ("Share" URL of each product, e.g.
   // "https://yourname.gumroad.com/l/saju-2027"). Leave '' to run in demo mode.
   gumroad: {
-    forecast: '', // 2027 Red Fire Goat Forecast — $4.99
-    story: '',    // Full Saju Life Story — $7.99
-    art: '',      // Custom Saju Art 3-Pack — +$4.99
-    bundle: ''    // Complete Bundle — $14.99
+    forecast: 'https://guswjd35.gumroad.com/l/insaengspo-2027-forecast', // 2027 Red Fire Goat Forecast — $4.99
+    story: 'https://guswjd35.gumroad.com/l/insaengspo-life-story',        // Full Saju Life Story — $7.99
+    art: 'https://guswjd35.gumroad.com/l/insaengspo-saju-art',            // Custom Saju Art 3-Pack — +$4.99
+    bundle: 'https://guswjd35.gumroad.com/l/insaengspo-complete-bundle'   // Complete Bundle — $14.99
   },
 
   // Cloudflare Worker endpoint that proxies Gumroad's
