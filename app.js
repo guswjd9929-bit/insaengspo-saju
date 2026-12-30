@@ -1,0 +1,1138 @@
+/*!
+ * app.js — Insaengspo global web app (PWA)
+ * Local-only chart calculation, bilingual rendering (EN default / KO toggle),
+ * license-key unlock modal, 9:16 share card, pay-once product cards.
+ */
+(function () {
+  'use strict';
+
+  var CFG = window.INSAENGSPO_CONFIG || {};
+  var C = window.INSAENGSPO_CONTENT;
+  var E = window.SajuEngine;
+  var ShareCard = window.ShareCard;
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  var LS = {
+    get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
+  };
+
+  var state = {
+    lang: LS.get('insaengspo_lang', 'en') === 'ko' ? 'ko' : 'en',
+    showHanja: LS.get('insaengspo_hanja', '0') === '1',
+    unlocked: LS.get('insaengspo_unlocked', '0') === '1',
+    chart: null,
+    input: null
+  };
+
+  var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var BRANCH2027_KEY = { 0: 'zi', 1: 'chou', 3: 'mao', 6: 'wu', 10: 'xu', 11: 'hai' };
+
+  // ─────────────────────────────────────────────────────────────
+  //  Custom Saju Art 3-Pack gallery data
+  //  (neutral file names only — no birth year, date or name anywhere)
+  // ─────────────────────────────────────────────────────────────
+  var ART_SETS = ['editorial', 'mystic'];
+  var ART_CARDS = ['portrait', 'balance', 'talisman'];
+  var ART_NUMS = ['①', '②', '③'];
+  var ART_STYLES = [
+    { id: 'watercolor', nameKey: 'artStyleWatercolor', descKey: 'artStyleWatercolorDesc' },
+    { id: 'mystic', nameKey: 'artStyleMystic', descKey: 'artStyleMysticDesc' },
+    { id: 'gold', nameKey: 'artStyleGold', descKey: 'artStyleGoldDesc' }
+  ];
+  var ART_FORMATS = [
+    { id: 'wallpaper', ratio: '9:16', nameKey: 'artFormatWallpaper' },
+    { id: 'avatar', ratio: '1:1', nameKey: 'artFormatAvatar' },
+    { id: 'poster', ratio: '4:5', nameKey: 'artFormatPoster' }
+  ];
+  var artState = { set: 0, style: 'watercolor', format: 'wallpaper', lightboxCard: 0 };
+  (function initArtState() {
+    var s = LS.get('insaengspo_art_style', '');
+    for (var i = 0; i < ART_STYLES.length; i++) if (ART_STYLES[i].id === s) artState.style = s;
+    var f = LS.get('insaengspo_art_format', '');
+    for (var j = 0; j < ART_FORMATS.length; j++) if (ART_FORMATS[j].id === f) artState.format = f;
+  })();
+
+  // ─────────────────────────────────────────────────────────────
+  //  Small helpers
+  // ─────────────────────────────────────────────────────────────
+  function t(key) {
+    var ui = C.ui[state.lang];
+    if (ui && ui[key] !== undefined) return ui[key];
+    return C.ui.en[key] !== undefined ? C.ui.en[key] : key;
+  }
+  function L(obj) {
+    if (obj === null || obj === undefined) return '';
+    if (typeof obj === 'string') return obj;
+    return obj[state.lang] !== undefined ? obj[state.lang] : (obj.en || obj.ko || '');
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+    });
+  }
+  function locale() { return state.lang === 'ko' ? 'ko-KR' : 'en-US'; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function elemColor(key) { return C.elements[key].color; }
+  function cityById(id) {
+    for (var i = 0; i < E.CITIES.length; i++) if (E.CITIES[i].id === id) return E.CITIES[i];
+    return E.CITIES[0];
+  }
+  function tenGodName(key) {
+    var tg = C.tenGods[key];
+    if (!tg) return key;
+    if (state.lang === 'ko') return state.showHanja ? tg.ko + '(' + tg.hanja + ')' : tg.ko;
+    return state.showHanja ? tg.en + ' (' + tg.hanja + ')' : tg.en;
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Language & static labels
+  // ─────────────────────────────────────────────────────────────
+  function applyLanguage() {
+    document.documentElement.lang = state.lang;
+    document.title = state.lang === 'ko'
+      ? '인생스포 — 한국 사주, 이야기로 읽다'
+      : 'Insaengspo — Korean Saju, told like a story';
+    var metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', state.lang === 'ko'
+        ? '한자 없이 읽는 내 사주 이야기. 사주 네 기둥과 일간, 오행 밸런스, 2027 정미년 맛보기까지 — 무료, 가입 없음, 기기 안에서만.'
+        : 'Your Korean birth chart (Saju · Four Pillars), told like a story. Find your Day Master, Five Element balance and a taste of 2027 Red Fire Goat — free, private, in your browser.');
+    }
+    $$('[data-i18n]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n');
+      el.textContent = t(k);
+    });
+    $$('[data-i18n-placeholder]').forEach(function (el) {
+      el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+    });
+    var dk = $('#disclaimerKo');
+    if (dk) dk.textContent = t('disclaimerKo');
+    $$('#langToggle .lang-opt').forEach(function (el) {
+      el.classList.toggle('is-active', el.getAttribute('data-lang') === state.lang);
+    });
+    buildCitySelect();
+    buildProducts();
+    buildArtGalleries();
+    updateDstRow();
+    updateShareButton();
+    if (state.chart) renderResult();
+  }
+
+  function setLang(lang) {
+    if (lang === state.lang) return;
+    state.lang = lang === 'ko' ? 'ko' : 'en';
+    LS.set('insaengspo_lang', state.lang);
+    applyLanguage();
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Form
+  // ─────────────────────────────────────────────────────────────
+  function buildCitySelect() {
+    var sel = $('#birthPlace');
+    if (!sel) return;
+    var current = sel.value || 'seoul';
+    sel.innerHTML = E.CITIES.map(function (c) {
+      return '<option value="' + c.id + '">' + esc(L(c.name)) + '</option>';
+    }).join('');
+    sel.value = cityById(current).id;
+  }
+
+  function updateDstRow() {
+    var city = cityById($('#birthPlace').value || 'seoul');
+    var row = $('#dstRow');
+    if (!city.dst) {
+      row.classList.add('hidden');
+      $('#dstCheck').checked = false;
+    } else {
+      row.classList.remove('hidden');
+    }
+    // Time-unknown disables the time input visually
+    var unknown = $('#timeUnknown').checked;
+    $('#birthTime').disabled = unknown;
+    $('#timeField').style.opacity = unknown ? '0.45' : '1';
+  }
+
+  function readForm() {
+    var dateVal = $('#birthDate').value;
+    var unknown = $('#timeUnknown').checked;
+    var timeVal = $('#birthTime').value;
+    if (!dateVal) return { error: t('errDate') };
+    var parts = dateVal.split('-').map(Number);
+    var y = parts[0], m = parts[1], d = parts[2];
+    if (!y || y < 1920 || y > 2035) return { error: t('errRange') };
+    var h = 12, min = 0;
+    if (!unknown) {
+      if (!timeVal) return { error: t('errTime') };
+      var tp = timeVal.split(':').map(Number);
+      h = tp[0]; min = tp[1];
+      if (isNaN(h) || isNaN(min)) return { error: t('errTime') };
+    }
+    var city = cityById($('#birthPlace').value || 'seoul');
+    var useTST = $('#tstCheck').checked && city.lon !== null && city.lon !== undefined;
+    var dst = $('#dstCheck').checked && city.dst;
+    return {
+      input: {
+        y: y, m: m, d: d, h: h, min: min, unknownTime: unknown,
+        cityId: city.id, utcOffsetMin: city.utc, longitude: city.lon,
+        useTST: useTST, dst: dst
+      }
+    };
+  }
+
+  function fillFormFromInput(inp) {
+    $('#birthDate').value = inp.y + '-' + pad2(inp.m) + '-' + pad2(inp.d);
+    $('#birthPlace').value = cityById(inp.cityId).id;
+    updateDstRow();
+    $('#timeUnknown').checked = !!inp.unknownTime;
+    if (!inp.unknownTime) $('#birthTime').value = pad2(inp.h) + ':' + pad2(inp.min);
+    $('#tstCheck').checked = !!inp.useTST;
+    $('#dstCheck').checked = !!inp.dst;
+    updateDstRow();
+  }
+
+  function onSubmit(e) {
+    e.preventDefault();
+    var res = readForm();
+    var errEl = $('#formError');
+    if (res.error) { errEl.textContent = res.error; return; }
+    errEl.textContent = '';
+    state.input = res.input;
+    state.chart = E.calc(state.input);
+    saveHash();
+    showResult();
+  }
+
+  function showResult() {
+    $('#viewHome').classList.add('hidden');
+    $('#viewResult').classList.remove('hidden');
+    renderResult();
+    window.scrollTo(0, 0);
+  }
+
+  function showHome() {
+    $('#viewResult').classList.add('hidden');
+    $('#viewHome').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  URL hash (birth data stays in the URL fragment — never sent to a server)
+  // ─────────────────────────────────────────────────────────────
+  function b64urlEncode(str) {
+    var b64 = btoa(unescape(encodeURIComponent(str)));
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64urlDecode(str) {
+    var b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    return decodeURIComponent(escape(atob(b64)));
+  }
+  function saveHash() {
+    if (!state.input) return;
+    var i = state.input;
+    var payload = {
+      d: i.y + '-' + pad2(i.m) + '-' + pad2(i.d),
+      t: i.unknownTime ? '' : pad2(i.h) + pad2(i.min),
+      c: i.cityId, s: i.useTST ? 1 : 0, x: i.dst ? 1 : 0
+    };
+    try { history.replaceState(null, '', '#/r/' + b64urlEncode(JSON.stringify(payload))); } catch (e) { /* ignore */ }
+  }
+  function restoreHash() {
+    var h = location.hash || '';
+    if (h.indexOf('#/r/') !== 0) return false;
+    try {
+      var p = JSON.parse(b64urlDecode(h.slice(4)));
+      var dp = String(p.d).split('-').map(Number);
+      var inverse = {
+        y: dp[0], m: dp[1], d: dp[2],
+        h: p.t ? Number(p.t.slice(0, 2)) : 12,
+        min: p.t ? Number(p.t.slice(2, 4)) : 0,
+        unknownTime: !p.t,
+        cityId: p.c || 'seoul',
+        utcOffsetMin: cityById(p.c || 'seoul').utc,
+        longitude: cityById(p.c || 'seoul').lon,
+        useTST: !!p.s, dst: !!p.x
+      };
+      fillFormFromInput(inverse);
+      state.input = inverse;
+      state.chart = E.calc(inverse);
+      showResult();
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Result rendering
+  // ─────────────────────────────────────────────────────────────
+  function renderResult() {
+    renderHead();
+    renderPillars();
+    renderDayMaster();
+    renderElements();
+    render2027();
+    renderToday();
+    renderShare();
+    updateArtUI();
+  }
+
+  function renderHead() {
+    var ch = state.chart, inp = state.input, dm = ch.dayMaster, s = C.stems[dm];
+    $('#resultTitle').textContent = s.title[state.lang];
+    $('#resultNick').textContent = s.name[state.lang];
+
+    var loc = locale();
+    var dstr = new Intl.DateTimeFormat(loc, { year: 'numeric', month: 'short', day: 'numeric' })
+      .format(new Date(inp.y, inp.m - 1, inp.d));
+    var parts = [dstr];
+    if (inp.unknownTime) parts.push(t('bornUnknown'));
+    else parts.push(pad2(inp.h) + ':' + pad2(inp.min));
+    parts.push(L(cityById(inp.cityId).name));
+    if (ch.resolved.tstApplied && !inp.unknownTime) parts.push(t('trueSolar').replace(/ /g, '\u00A0') + '\u00A0' + ch.resolved.effectiveTime);
+    if (inp.dst) parts.push('DST −1h');
+    $('#resultBorn').textContent = parts.join(' · ');
+  }
+
+  function pillarCellHTML(cell) {
+    var p = cell.p;
+    var label = cell.label;
+    var isDay = !!cell.isDay;
+    if (!p) {
+      return '<div class="pillar is-unknown" style="--el-color:#D8B46A">' +
+        (isDay ? '<span class="pillar-you">' + esc(t('you')) + '</span>' : '') +
+        '<span class="pillar-label">' + esc(label) + '</span>' +
+        '<span class="pillar-glyph is-unknown">—</span>' +
+        '<span class="pillar-sub">' + esc(t('unknownTimeCell')) + '</span>' +
+        '<span class="pillar-branch"></span>' +
+        '</div>';
+    }
+    var sIdx = p.stemIdx, bIdx = p.branchIdx;
+    var stem = C.stems[sIdx], br = C.branches[bIdx];
+    var color = elemColor(E.STEM_ELEM[sIdx]);
+    var isKo = state.lang === 'ko';
+    var yy = L(stem.yinYang);
+    var bElem = L(C.elements[E.BRANCH_ELEM[bIdx]]);
+    var animal = L(br.animal);
+
+    var glyph, sub, branchTxt, glyphCls = '';
+    if (state.showHanja) {
+      glyph = E.STEMS[sIdx];
+      glyphCls = ' is-hanja';
+      sub = isKo ? stem.title.ko : stem.title.en;
+      branchTxt = '<b>' + E.BRANCHES[bIdx] + '</b> ' + esc(animal + ' · ' + bElem);
+    } else {
+      glyph = isKo ? stem.title.ko : E.STEM_PINYIN[sIdx];
+      sub = yy;
+      branchTxt = isKo ? ('<b>' + esc(animal) + '</b> · ' + esc(bElem)) : (esc(animal) + ' · ' + esc(bElem));
+    }
+    return '<div class="pillar' + (isDay ? ' pillar-day' : '') + '" style="--el-color:' + color + '">' +
+      (isDay ? '<span class="pillar-you">' + esc(t('you')) + '</span>' : '') +
+      '<span class="pillar-label">' + esc(label) + '</span>' +
+      '<span class="pillar-glyph' + glyphCls + '">' + esc(glyph) + '</span>' +
+      '<span class="pillar-sub">' + esc(sub) + '</span>' +
+      '<span class="pillar-branch">' + branchTxt + '</span>' +
+      '<span class="pillar-dot"></span>' +
+      '</div>';
+  }
+
+  function renderPillars() {
+    var ch = state.chart;
+    var cells = [
+      { label: t('pillarYear'), p: ch.pillars.year },
+      { label: t('pillarMonth'), p: ch.pillars.month },
+      { label: t('pillarDay'), p: ch.pillars.day, isDay: true },
+      { label: t('pillarHour'), p: ch.pillars.hour }
+    ];
+    $('#pillarsGrid').innerHTML = cells.map(pillarCellHTML).join('');
+    var notes = [];
+    if (!ch.pillars.hour) notes.push(t('unknownTimeNote'));
+    if (ch.resolved.tstApplied && ch.pillars.hour) {
+      notes.push(t('trueSolar') + ' ' + ch.resolved.effectiveTime + ' (' + t('clockTime') + ' ' +
+        pad2(state.input.h) + ':' + pad2(state.input.min) + ')');
+    }
+    $('#pillarsNote').textContent = notes.join(' · ');
+  }
+
+  function renderDayMaster() {
+    var dm = state.chart.dayMaster;
+    var s = C.stems[dm];
+    var isKo = state.lang === 'ko';
+    var elKey = E.STEM_ELEM[dm];
+    $('#dmTitle').textContent = s.title[state.lang];
+    $('#dmNick').textContent = s.name[state.lang];
+    var chip = $('#dmElemChip');
+    chip.textContent = (state.showHanja ? E.STEMS[dm] + ' · ' : '') + L(s.yinYang);
+    chip.style.setProperty('--el-color', elemColor(elKey));
+    $('#dmStory').textContent = L(s.story);
+    $('#dmStrengths').innerHTML = L(s.strengths).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    $('#dmLove').textContent = L(s.love);
+    $('#dmWork').textContent = L(s.work);
+    $('#dmShadow').textContent = L(s.shadow);
+    $('#dmBalance').textContent = L(s.balance);
+  }
+
+  function radarSVG(w, elC) {
+    var order = ['wood', 'fire', 'earth', 'metal', 'water'];
+    var cx = 160, cy = 152, R = 88;
+    var ang = function (i) { return -Math.PI / 2 + i * 2 * Math.PI / 5; };
+    var maxW = 0;
+    order.forEach(function (e) { if (w[e] > maxW) maxW = w[e]; });
+    if (!maxW) maxW = 1;
+    var out = '<svg viewBox="0 0 320 306" role="img" aria-label="Five element radar">';
+    [0.25, 0.5, 0.75, 1].forEach(function (lv) {
+      var pts = order.map(function (_, i) {
+        return (cx + Math.cos(ang(i)) * R * lv).toFixed(1) + ',' + (cy + Math.sin(ang(i)) * R * lv).toFixed(1);
+      }).join(' ');
+      out += '<polygon class="radar-grid" points="' + pts + '"></polygon>';
+    });
+    order.forEach(function (_, i) {
+      out += '<line class="radar-axis" x1="' + cx + '" y1="' + cy + '" x2="' + (cx + Math.cos(ang(i)) * R).toFixed(1) + '" y2="' + (cy + Math.sin(ang(i)) * R).toFixed(1) + '"></line>';
+    });
+    var valPts = order.map(function (e, i) {
+      var ratio = Math.max(0.1, w[e] / maxW);
+      return (cx + Math.cos(ang(i)) * R * ratio).toFixed(1) + ',' + (cy + Math.sin(ang(i)) * R * ratio).toFixed(1);
+    }).join(' ');
+    out += '<polygon class="radar-area" points="' + valPts + '"></polygon>';
+
+    order.forEach(function (e, i) {
+      var ratio = Math.max(0.1, w[e] / maxW);
+      var vx = cx + Math.cos(ang(i)) * R * ratio;
+      var vy = cy + Math.sin(ang(i)) * R * ratio;
+      var col = elC[e];
+      out += '<circle cx="' + vx.toFixed(1) + '" cy="' + vy.toFixed(1) + '" r="4.5" fill="' + col + '" stroke="#0B1020" stroke-width="1.5"></circle>';
+      var lx = cx + Math.cos(ang(i)) * (R + 34);
+      var ly = cy + Math.sin(ang(i)) * (R + 34);
+      var anchor = Math.abs(Math.cos(ang(i))) < 0.2 ? 'middle' : (Math.cos(ang(i)) > 0 ? 'start' : 'end');
+      var dyName = Math.sin(ang(i)) < -0.5 ? -4 : (Math.sin(ang(i)) > 0.5 ? 14 : 2);
+      out += '<text class="radar-label" x="' + lx.toFixed(1) + '" y="' + (ly + dyName).toFixed(1) + '" text-anchor="' + anchor + '" style="fill:' + col + '">' + esc(L(C.elements[e])) + '</text>';
+      out += '<text class="radar-val" x="' + lx.toFixed(1) + '" y="' + (ly + dyName + 14).toFixed(1) + '" text-anchor="' + anchor + '">×' + state.chart.elements.surface[e] + '</text>';
+    });
+    out += '</svg>';
+    return out;
+  }
+
+  function renderElements() {
+    var el = state.chart.elements;
+    var order = ['wood', 'fire', 'earth', 'metal', 'water'];
+    var col = {};
+    order.forEach(function (e) { col[e] = elemColor(e); });
+    $('#radarWrap').innerHTML = radarSVG(el.weighted, col);
+
+    var maxW = Math.max.apply(null, order.map(function (e) { return el.weighted[e]; })) || 1;
+    $('#barsList').innerHTML = order.map(function (e) {
+      var pct = Math.max(4, Math.round(el.weighted[e] / maxW * 100));
+      return '<div class="bar-row" style="--el-color:' + elemColor(e) + '">' +
+        '<span class="bar-name"><i class="bar-dot"></i>' + esc(L(C.elements[e])) + ' <em>×' + el.surface[e] + '</em></span>' +
+        '<span class="bar-track"><span class="bar-fill" style="width:' + pct + '%"></span></span>' +
+        '<span class="bar-val">' + el.weighted[e].toFixed(1) + '</span>' +
+        '</div>';
+    }).join('');
+
+    var strengthLabel = { strong: t('strengthStrong'), balanced: t('strengthBalanced'), gentle: t('strengthGentle') }[el.strength.label];
+    var chips = [
+      '<span class="elem-chip" style="--el-color:' + elemColor(el.dominant) + '">' + esc(t('dominant')) + ' <b>' + esc(L(C.elements[el.dominant])) + '</b></span>',
+      '<span class="elem-chip" style="--el-color:' + elemColor(el.weakest) + '">' + esc(t('weakest')) + ' <b>' + esc(L(C.elements[el.weakest])) + '</b></span>',
+      '<span class="elem-chip">' + esc(t('strengthLabel')) + ' <b style="color:var(--gold-bright);--el-color:var(--gold-bright)">' + esc(strengthLabel) + '</b></span>'
+    ];
+    if (el.missing.length) {
+      chips.push('<span class="elem-chip">' + esc(t('missingLabel')) + ' <b style="--el-color:var(--cream)">' +
+        el.missing.map(function (e) { return esc(L(C.elements[e])); }).join(' · ') + '</b></span>');
+    }
+    $('#elemChips').innerHTML = chips.join('');
+  }
+
+  function render2027() {
+    var ch = state.chart, dm = ch.dayMaster;
+    var y = C.year2027[dm];
+    $('#y2027Kw').textContent = L(y.kw);
+    $('#y2027Line').textContent = L(y.line);
+    $('#y2027Tip').textContent = L(y.tip);
+
+    // Ten gods: 丁 (stem index 3) over 未 (main hidden stem 己, index 5)
+    var sky = tenGodName(E.tenGod(dm, 3));
+    var earth = tenGodName(E.tenGod(dm, 5));
+    var skyLabel = state.lang === 'ko' ? '하늘 정화' : 'Heaven · Ding Fire';
+    var earthLabel = state.lang === 'ko' ? '땅 기토' : 'Earth · Ji Soil';
+    $('#y2027TenGods').innerHTML =
+      '<span class="tg-chip">' + esc(skyLabel) + ' · <b>' + esc(sky) + '</b></span>' +
+      '<span class="tg-chip">' + esc(earthLabel) + ' · <b>' + esc(earth) + '</b></span>';
+
+    var dayBranch = ch.pillars.day.branchIdx;
+    var rel = C.branch2027[BRANCH2027_KEY[dayBranch] || 'other'];
+    $('#y2027RelTag').textContent = L(rel.tag);
+    $('#y2027RelLine').textContent = L(rel.line);
+
+    var locked = $('#y2027Locked');
+    var unlocked = $('#y2027Unlocked');
+    if (state.unlocked) {
+      locked.classList.add('hidden');
+      unlocked.classList.remove('hidden');
+      renderMonths2027();
+    } else {
+      locked.classList.remove('hidden');
+      unlocked.classList.add('hidden');
+      var rows = '';
+      for (var i = 0; i < 5; i++) {
+        rows += '<div class="fake-row"><span class="fake-month"></span><span class="fake-line"></span><span class="fake-tag"></span></div>';
+      }
+      $('#lockedPreview').innerHTML = rows;
+    }
+  }
+
+  function renderMonths2027() {
+    var ch = state.chart, dm = ch.dayMaster, isKo = state.lang === 'ko';
+    $('#monthList').innerHTML = E.MONTHS_2027.map(function (m) {
+      var stemIdx = E.STEMS.indexOf(m.gz[0]);
+      var branchIdx = E.BRANCHES.indexOf(m.gz[1]);
+      var tgKey = E.tenGod(dm, stemIdx);
+      var ml = C.monthLines[tgKey];
+      var mode = ml.mode;
+      var monthName = isKo ? (m.month + '월') : MONTHS_EN[m.month - 1];
+      var gzText;
+      if (state.showHanja) gzText = m.gz;
+      else if (isKo) gzText = C.stems[stemIdx].title.ko + ' · ' + C.branches[branchIdx].animal.ko;
+      else gzText = E.STEM_PINYIN[stemIdx] + ' · ' + C.branches[branchIdx].animal.en;
+      return '<li class="month-item">' +
+        '<span class="month-num"><span class="month-name">' + esc(monthName) + '</span><span class="month-period">' + esc(m.period[state.lang]) + '</span></span>' +
+        '<span class="month-body"><b>' + esc(tenGodName(tgKey)) + '<span class="month-gz">' + esc(gzText) + '</span></b>' + esc(L(ml)) + '</span>' +
+        '<span class="mode-tag mode-' + mode + '">' + esc(L(C.modes2027[mode])) + '</span>' +
+        '</li>';
+    }).join('');
+  }
+
+  function renderToday() {
+    var ch = state.chart, dm = ch.dayMaster;
+    var today = E.todayKst(Date.now());
+    var tgKey = E.tenGod(dm, today.stemIdx);
+    var isKo = state.lang === 'ko';
+    var dObj = new Date(today.y, today.m - 1, today.d);
+    $('#todayDate').textContent = new Intl.DateTimeFormat(locale(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(dObj);
+    var stemName = isKo ? C.stems[today.stemIdx].title.ko : (E.STEM_PINYIN[today.stemIdx] + ' ' + L(C.elements[E.STEM_ELEM[today.stemIdx]]));
+    var animal = L(C.branches[today.branchIdx].animal);
+    var pillarTxt = isKo
+      ? stemName + ' · ' + animal + '의 날'
+      : stemName + ' · ' + animal + ' day';
+    $('#todayPillar').textContent = pillarTxt + ' — ' + tenGodName(tgKey);
+    $('#todayLine').textContent = L(C.todayLines[tgKey]);
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Share card
+  // ─────────────────────────────────────────────────────────────
+  function buildShareModel() {
+    var ch = state.chart, dm = ch.dayMaster, s = C.stems[dm], isKo = state.lang === 'ko';
+    var order = ['wood', 'fire', 'earth', 'metal', 'water'];
+    var maxW = Math.max.apply(null, order.map(function (e) { return ch.elements.weighted[e]; })) || 1;
+    var labels = [t('pillarYear'), t('pillarMonth'), t('pillarDay'), t('pillarHour')];
+    if (!isKo) labels = labels.map(function (x) { return x.toUpperCase(); });
+    var keys = ['year', 'month', 'day', 'hour'];
+    var pillars = keys.map(function (k, i) {
+      var p = ch.pillars[k];
+      if (!p) return { label: labels[i], unknown: true };
+      var stem = C.stems[p.stemIdx];
+      var yy = L(stem.yinYang);
+      var animal = L(C.branches[p.branchIdx].animal);
+      var bElem = L(C.elements[E.BRANCH_ELEM[p.branchIdx]]);
+      var glyph = state.showHanja ? null : (isKo ? stem.title.ko : E.STEM_PINYIN[p.stemIdx]);
+      if (!isKo && !state.showHanja) glyph = stem.title[state.lang].split(' ')[0]; // "Ding Fire" → "Ding"
+      if (isKo && !state.showHanja) glyph = stem.title.ko;
+      return {
+        label: labels[i], glyph: glyph, hanja: E.STEMS[p.stemIdx],
+        sub: yy,
+        branch: state.showHanja ? (E.BRANCHES[p.branchIdx] + ' · ' + animal + ' · ' + bElem) : (animal + ' · ' + bElem),
+        color: elemColor(E.STEM_ELEM[p.stemIdx]),
+        isDay: i === 2, unknown: false
+      };
+    });
+    var title = state.showHanja
+      ? (isKo ? E.STEMS[dm] + ' ' + s.title.ko : E.STEMS[dm] + ' ' + s.title.en)
+      : s.title[state.lang];
+    return {
+      lang: state.lang,
+      wordmark: 'INSAENGSPO',
+      tag: isKo ? '한국 사주 · KOREAN SAJU' : 'KOREAN SAJU · 사주',
+      eyebrow: isKo ? '나의 일간' : 'MY DAY MASTER',
+      title: title,
+      nick: s.name[state.lang],
+      showHanja: state.showHanja,
+      youLabel: t('you'),
+      pillars: pillars,
+      elementsLabel: isKo ? '오행 밸런스' : 'FIVE ELEMENTS',
+      elements: order.map(function (e) {
+        return {
+          name: L(C.elements[e]),
+          value: ch.elements.weighted[e].toFixed(1),
+          ratio: ch.elements.weighted[e] / maxW,
+          color: elemColor(e)
+        };
+      }),
+      y2027Label: '2027 · RED FIRE GOAT · 정미년',
+      y2027Keyword: L(C.year2027[dm].kw),
+      y2027Sub: isKo ? '나의 2027 키워드 · 2027.2.4 입춘부터' : 'Your 2027 keyword · begins Feb 4, 2027',
+      footer: isKo ? '인생스포 · Korean Saju' : 'Insaengspo · Korean Saju · 인생스포',
+      disclaimer: isKo ? '반영·오락 목적의 안내이며 의료·법률·재무 조언이 아닙니다.' : 'For reflection & entertainment purposes only.',
+      disclaimer2: isKo ? 'For reflection & entertainment only — not medical, legal or financial advice.' : 'Not medical, legal, or financial advice.'
+    };
+  }
+
+  function renderShare() {
+    var canvas = $('#shareCanvas');
+    if (!canvas || !ShareCard) return;
+    try {
+      var p = ShareCard.render(canvas, buildShareModel());
+      if (p && p.catch) p.catch(function () { /* ignore render errors */ });
+    } catch (e) { /* ignore */ }
+  }
+
+  async function downloadCard() {
+    var canvas = $('#shareCanvas');
+    try {
+      var blob = await ShareCard.toBlob(canvas);
+      if (!blob) return;
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'insaengspo-day-master-' + E.STEM_PINYIN[state.chart.dayMaster].toLowerCase() + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      showToast(t('cardReady'));
+    } catch (e) { /* ignore */ }
+  }
+
+  function currentShareUrl() {
+    var base = (CFG.siteUrl || '').replace(/\/+$/, '');
+    if (base) return base + '/' + (location.hash || '');
+    return location.href;
+  }
+
+  function copyLink() {
+    var url = currentShareUrl();
+    var done = function () { showToast(t('linkCopied')); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, function () { legacyCopy(url, done); });
+    } else {
+      legacyCopy(url, done);
+    }
+  }
+  function legacyCopy(text, done) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      done();
+    } catch (e) { /* ignore */ }
+  }
+
+  function updateShareButton() {
+    var btn = $('#shareBtn');
+    if (!btn) return;
+    if (navigator.share) btn.classList.remove('hidden');
+    else btn.classList.add('hidden');
+  }
+
+  async function nativeShare() {
+    try {
+      var canvas = $('#shareCanvas');
+      var blob = await ShareCard.toBlob(canvas);
+      var data = { title: t('shareTitleText'), text: t('shareText') };
+      if (blob) {
+        var file = new File([blob], 'insaengspo-day-master.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          data.files = [file];
+          data.url = currentShareUrl();
+        } else {
+          data.url = currentShareUrl();
+        }
+      } else {
+        data.url = currentShareUrl();
+      }
+      await navigator.share(data);
+    } catch (e) { /* user cancelled */ }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Custom Saju Art 3-Pack — gallery, style/format picker, lightbox, order
+  // ─────────────────────────────────────────────────────────────
+  var ART_ICON_ZOOM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ART_ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function artStyleDef(id) {
+    for (var i = 0; i < ART_STYLES.length; i++) if (ART_STYLES[i].id === id) return ART_STYLES[i];
+    return ART_STYLES[0];
+  }
+  function artFormatDef(id) {
+    for (var i = 0; i < ART_FORMATS.length; i++) if (ART_FORMATS[i].id === id) return ART_FORMATS[i];
+    return ART_FORMATS[0];
+  }
+  function artImg(setIdx, cardIdx) {
+    return './assets/art/art-' + ART_SETS[setIdx] + '-0' + (cardIdx + 1) + '.webp';
+  }
+  function artSetNameKey(setIdx) { return setIdx === 0 ? 'artSetEditorial' : 'artSetMystic'; }
+  function artPiecesText() {
+    return ART_CARDS.map(function (c, i) { return ART_NUMS[i] + ' ' + t('artCard' + (i + 1) + 'Title'); }).join(' · ');
+  }
+  function artDmText(long) {
+    if (!state.chart) return '';
+    var s = C.stems[state.chart.dayMaster];
+    return long ? (s.title[state.lang] + ' · ' + s.name[state.lang]) : s.title[state.lang];
+  }
+  function artSummaryHTML() {
+    var parts = [];
+    if (state.chart) {
+      parts.push('<span class="art-summary-dm">' + esc(t('artSummaryDm') + ' · ' + artDmText(false)) + '</span>');
+    } else {
+      parts.push('<span class="art-summary-dm is-empty">' + esc(t('artSummaryNoDm')) + '</span>');
+    }
+    parts.push('<span>' + esc(t(artStyleDef(artState.style).nameKey)) + '</span>');
+    var f = artFormatDef(artState.format);
+    parts.push('<span>' + esc(t(f.nameKey) + ' (' + f.ratio + ')') + '</span>');
+    return parts.join('<i aria-hidden="true">·</i>');
+  }
+
+  function artGalleryHTML() {
+    var cards = ART_CARDS.map(function (c, i) {
+      var title = t('artCard' + (i + 1) + 'Title');
+      return '<button type="button" class="art-card" data-art-open="' + i + '" aria-label="' + esc(title + ' — ' + t('artZoom')) + '">' +
+        '<span class="art-thumb">' +
+          '<img src="' + artImg(artState.set, i) + '" alt="" width="720" height="1280" loading="lazy" decoding="async">' +
+          '<span class="art-num" aria-hidden="true">0' + (i + 1) + '</span>' +
+          '<span class="art-zoom" aria-hidden="true">' + ART_ICON_ZOOM + '</span>' +
+        '</span>' +
+        '<span class="art-name">' + esc(title) + '</span>' +
+        '<span class="art-desc">' + esc(t('artCard' + (i + 1) + 'Desc')) + '</span>' +
+        '</button>';
+    }).join('');
+
+    var sets = ART_SETS.map(function (s, i) {
+      var on = artState.set === i;
+      return '<button type="button" class="art-seg-btn' + (on ? ' is-active' : '') + '" role="tab" data-art-set="' + i + '" aria-selected="' + (on ? 'true' : 'false') + '">' + esc(t(artSetNameKey(i))) + '</button>';
+    }).join('');
+
+    var styles = ART_STYLES.map(function (o) {
+      var on = artState.style === o.id;
+      return '<button type="button" class="art-opt' + (on ? ' is-active' : '') + '" role="radio" data-art-style="' + o.id + '" aria-checked="' + (on ? 'true' : 'false') + '">' +
+        '<span class="art-opt-dot art-dot-' + o.id + '" aria-hidden="true"></span>' +
+        '<span class="art-opt-body"><span class="art-opt-name">' + esc(t(o.nameKey)) + '</span><span class="art-opt-desc">' + esc(t(o.descKey)) + '</span></span>' +
+        '<span class="art-opt-check" aria-hidden="true">' + ART_ICON_CHECK + '</span>' +
+        '</button>';
+    }).join('');
+
+    var formats = ART_FORMATS.map(function (o) {
+      var on = artState.format === o.id;
+      return '<button type="button" class="art-opt art-opt-format' + (on ? ' is-active' : '') + '" role="radio" data-art-format="' + o.id + '" aria-checked="' + (on ? 'true' : 'false') + '">' +
+        '<span class="art-ratio" aria-hidden="true">' + o.ratio + '</span>' +
+        '<span class="art-ratio-name">' + esc(t(o.nameKey)) + '</span>' +
+        '</button>';
+    }).join('');
+
+    return '<div class="art-head">' +
+        '<p class="eyebrow">' + esc(t('artEyebrow')) + '</p>' +
+        '<h2 class="section-title">' + esc(t('artTitle')) + '</h2>' +
+        '<p class="hero-sub small">' + esc(t('artSub')) + '</p>' +
+      '</div>' +
+      '<div class="card art-samples">' +
+        '<div class="art-sets">' +
+          '<span class="art-sets-label">' + esc(t('artSamplesLabel')) + '</span>' +
+          '<div class="art-seg" role="tablist" aria-label="' + esc(t('artSamplesLabel')) + '">' + sets + '</div>' +
+        '</div>' +
+        '<div class="art-grid">' + cards + '</div>' +
+        '<p class="fine">' + esc(t('artSampleNote')) + '</p>' +
+      '</div>' +
+      '<div class="card art-config">' +
+        '<div class="art-config-block">' +
+          '<h3 class="art-config-title">' + esc(t('artStyleLabel')) + '</h3>' +
+          '<div class="art-opts" role="radiogroup" aria-label="' + esc(t('artStyleLabel')) + '">' + styles + '</div>' +
+        '</div>' +
+        '<div class="art-config-block">' +
+          '<h3 class="art-config-title">' + esc(t('artFormatLabel')) + '</h3>' +
+          '<div class="art-opts art-opts-format" role="radiogroup" aria-label="' + esc(t('artFormatLabel')) + '">' + formats + '</div>' +
+        '</div>' +
+        '<div class="art-summary" aria-live="polite">' +
+          '<span class="art-summary-label">' + esc(t('artSummaryLabel')) + '</span>' +
+          '<p class="art-summary-line" data-art-summary></p>' +
+        '</div>' +
+        '<button class="btn btn-gold btn-block" type="button" data-art-order>' + esc(t('artOrderBtn')) + '</button>' +
+        '<p class="fine center">' + esc(t('artOrderNote')) + '</p>' +
+      '</div>';
+  }
+
+  function buildArtGalleries() {
+    $$('[data-art-gallery]').forEach(function (host) {
+      host.innerHTML = artGalleryHTML();
+    });
+    updateArtUI();
+  }
+
+  function updateArtUI() {
+    $$('[data-art-gallery]').forEach(function (host) {
+      var setLabel = t(artSetNameKey(artState.set));
+      $$('.art-card', host).forEach(function (btn, i) {
+        var img = $('img', btn);
+        if (!img) return;
+        var title = t('artCard' + (i + 1) + 'Title');
+        var src = artImg(artState.set, i);
+        if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+        img.alt = title + ' · ' + setLabel + ' (' + t('artSampleWord') + ')';
+        btn.setAttribute('aria-label', title + ' — ' + t('artZoom'));
+      });
+      $$('[data-art-set]', host).forEach(function (b) {
+        var on = Number(b.getAttribute('data-art-set')) === artState.set;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      $$('[data-art-style]', host).forEach(function (b) {
+        var on = b.getAttribute('data-art-style') === artState.style;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      $$('[data-art-format]', host).forEach(function (b) {
+        var on = b.getAttribute('data-art-format') === artState.format;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      var sum = $('[data-art-summary]', host);
+      if (sum) sum.innerHTML = artSummaryHTML();
+    });
+  }
+
+  function setArtSet(idx) {
+    if (idx !== 0 && idx !== 1) return;
+    if (artState.set === idx) return;
+    artState.set = idx;
+    updateArtUI();
+  }
+  function setArtStyle(id) {
+    var def = artStyleDef(id);
+    if (artState.style === def.id) return;
+    artState.style = def.id;
+    LS.set('insaengspo_art_style', def.id);
+    updateArtUI();
+  }
+  function setArtFormat(id) {
+    var def = artFormatDef(id);
+    if (artState.format === def.id) return;
+    artState.format = def.id;
+    LS.set('insaengspo_art_format', def.id);
+    updateArtUI();
+  }
+
+  function openLightbox(cardIdx) {
+    artState.lightboxCard = Math.max(0, Math.min(ART_CARDS.length - 1, cardIdx));
+    renderLightbox();
+    openModal('artLightbox');
+  }
+  function stepLightbox(dir) {
+    var n = ART_CARDS.length;
+    artState.lightboxCard = (artState.lightboxCard + dir + n) % n;
+    renderLightbox();
+  }
+  function renderLightbox() {
+    var i = artState.lightboxCard;
+    var title = t('artCard' + (i + 1) + 'Title');
+    var setLabel = t(artSetNameKey(artState.set));
+    var img = $('#lightboxImg');
+    if (img) {
+      var src = artImg(artState.set, i);
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      img.alt = title + ' · ' + setLabel + ' (' + t('artSampleWord') + ')';
+    }
+    $('#lightboxEyebrow').textContent = t('artSampleWord') + ' · ' + setLabel + ' · 0' + (i + 1) + ' / 03';
+    $('#lightboxTitle').textContent = title;
+    $('#lightboxDesc').textContent = t('artCard' + (i + 1) + 'Long');
+    $('#lightboxCount').textContent = (i + 1) + ' / ' + ART_CARDS.length;
+  }
+
+  function artOrderUrl() {
+    var base = (CFG.gumroad && CFG.gumroad.art) || '';
+    if (!base) return '';
+    var q = ['style=' + encodeURIComponent(artState.style), 'format=' + encodeURIComponent(artState.format)];
+    if (state.chart) q.push('dm=' + encodeURIComponent(E.STEM_PINYIN[state.chart.dayMaster]));
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + q.join('&');
+  }
+  function artOrderText() {
+    var f = artFormatDef(artState.format);
+    return [
+      t('artCopyTitle'),
+      t('artOrderDmLabel') + ': ' + (state.chart ? artDmText(true) : t('artOrderDmUnknown')),
+      t('artStyleLabel') + ': ' + t(artStyleDef(artState.style).nameKey),
+      t('artFormatLabel') + ': ' + t(f.nameKey) + ' (' + f.ratio + ')',
+      t('artOrderPiecesLabel') + ': ' + artPiecesText(),
+      t('artOrderTotalLabel') + ': +$4.99',
+      t('artCopyDisclaimer')
+    ].join('\n');
+  }
+  function fillArtOrderModal() {
+    var dm = $('#artOrderDm'); if (dm) dm.textContent = state.chart ? artDmText(true) : t('artOrderDmUnknown');
+    var st = $('#artOrderStyle'); if (st) st.textContent = t(artStyleDef(artState.style).nameKey);
+    var f = artFormatDef(artState.format);
+    var fm = $('#artOrderFormat'); if (fm) fm.textContent = t(f.nameKey) + ' (' + f.ratio + ')';
+    var pc = $('#artOrderPieces'); if (pc) pc.textContent = artPiecesText();
+  }
+  function orderArt() {
+    var url = artOrderUrl();
+    if (url) {
+      var text = artOrderText();
+      var done = function () { showToast(t('artCopyDone')); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text, done); });
+      } else {
+        legacyCopy(text, done);
+      }
+      window.open(url, '_blank', 'noopener');
+      return;
+    }
+    fillArtOrderModal();
+    openModal('artOrderModal');
+  }
+  function copyArtOrder() {
+    var text = artOrderText();
+    var done = function () { showToast(t('artCopyDone')); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text, done); });
+    } else {
+      legacyCopy(text, done);
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Products / checkout
+  // ─────────────────────────────────────────────────────────────
+  function buildProducts() {
+    var host = $('#products');
+    if (!host) return;
+    var uiProducts = C.ui[state.lang].products;
+    host.innerHTML = C.products.map(function (p) {
+      var info = uiProducts[p.id];
+      var isBest = p.tag === 'best';
+      var showLaunch = (p.id === 'forecast' || p.id === 'story');
+      return '<article class="product' + (isBest ? ' product-best' : '') + '">' +
+        (isBest ? '<span class="product-badge">' + esc(t('bestValue')) + '</span>' : '') +
+        '<div class="product-top">' +
+          '<h3 class="product-title">' + esc(info.title) + '</h3>' +
+          '<div class="product-price">' +
+            '<div class="price-now">' + esc(p.price) + '</div>' +
+            (p.was ? '<div class="price-was">' + esc(t('regPrice')) + ' ' + esc(p.was) + '</div>' : '') +
+            (showLaunch ? '<div class="price-launch">' + esc(t('launchPrice')) + '</div>' : '') +
+          '</div>' +
+        '</div>' +
+        '<p class="product-desc">' + esc(info.desc) + '</p>' +
+        '<button class="btn btn-gold" type="button" data-product="' + esc(p.id) + '">' +
+          esc(p.price.charAt(0) === '+' ? t('productCtaAdd') : t('productCta')) + ' · ' + esc(p.price) +
+        '</button>' +
+        '</article>';
+    }).join('');
+  }
+
+  function checkout(id) {
+    var url = CFG.gumroad && CFG.gumroad[id];
+    if (url) {
+      window.open(url, '_blank', 'noopener');
+      return;
+    }
+    openModal('demoModal');
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Modals & license key
+  // ─────────────────────────────────────────────────────────────
+  function openModal(id) {
+    var m = document.getElementById(id);
+    if (!m) return;
+    m.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (id === 'keyModal') {
+      var demo = CFG.workerVerifyUrl ? null : CFG.demoKey;
+      $('#keyDemoNote').hidden = !demo;
+      if (demo) $('#demoKeyLabel').textContent = demo;
+      $('#keyMsg').textContent = '';
+      $('#keyMsg').className = 'modal-msg';
+      setTimeout(function () { $('#licenseInput').focus(); }, 60);
+    }
+    if (id === 'demoModal') {
+      var dk2 = $('#demoKeyLabel2');
+      if (dk2) dk2.textContent = CFG.demoKey || '';
+    }
+  }
+  function closeModal(id) {
+    var m = document.getElementById(id);
+    if (!m) return;
+    m.hidden = true;
+    if ($$('.modal:not([hidden])').length === 0) document.body.style.overflow = '';
+  }
+  function setKeyMsg(msg, ok) {
+    var el = $('#keyMsg');
+    el.textContent = msg;
+    el.className = 'modal-msg' + (ok ? ' ok' : '');
+  }
+
+  function unlockSuccess() {
+    state.unlocked = true;
+    LS.set('insaengspo_unlocked', '1');
+    closeModal('keyModal');
+    if (state.chart) render2027();
+    showToast(t('modalKeyOk'));
+  }
+
+  async function verifyLicense() {
+    var input = $('#licenseInput');
+    var key = (input.value || '').trim();
+    if (!key) { setKeyMsg(t('modalKeyErrEmpty')); return; }
+    var url = CFG.workerVerifyUrl;
+    if (!url) {
+      if (String(CFG.demoKey || '').toUpperCase() === key.toUpperCase()) {
+        unlockSuccess();
+      } else {
+        setKeyMsg(t('modalKeyErrInvalid'));
+      }
+      return;
+    }
+    var btn = $('#verifyBtn');
+    btn.disabled = true;
+    setKeyMsg('');
+    try {
+      var res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ license_key: key })
+      });
+      var data = await res.json();
+      if (data && data.success && !data.refunded && !data.chargebacked) {
+        unlockSuccess();
+      } else if (data && (data.refunded || data.chargebacked)) {
+        setKeyMsg(t('modalKeyErrRefunded'));
+      } else {
+        setKeyMsg(t('modalKeyErrInvalid'));
+      }
+    } catch (e) {
+      setKeyMsg(t('modalKeyErrNetwork'));
+    }
+    btn.disabled = false;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Events & init
+  // ─────────────────────────────────────────────────────────────
+  function bind() {
+    $('#birthForm').addEventListener('submit', onSubmit);
+    $('#timeUnknown').addEventListener('change', updateDstRow);
+    $('#birthPlace').addEventListener('change', updateDstRow);
+
+    $('#langToggle').addEventListener('click', function () {
+      setLang(state.lang === 'en' ? 'ko' : 'en');
+    });
+
+    $('#hanjaToggle').addEventListener('change', function () {
+      state.showHanja = this.checked;
+      LS.set('insaengspo_hanja', state.showHanja ? '1' : '0');
+      if (state.chart) {
+        renderPillars(); renderDayMaster(); render2027(); renderShare();
+      }
+    });
+
+    $('#editBtn').addEventListener('click', showHome);
+    $('#brandLink').addEventListener('click', function (e) {
+      e.preventDefault();
+      if (state.chart) showHome(); else window.scrollTo(0, 0);
+    });
+
+    $('#unlockBtn').addEventListener('click', function () { openModal('keyModal'); });
+    $('#haveKeyBtn').addEventListener('click', function () { openModal('keyModal'); });
+    $('#shopKeyBtn').addEventListener('click', function () { openModal('keyModal'); });
+    $('#verifyBtn').addEventListener('click', verifyLicense);
+    $('#licenseInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); verifyLicense(); }
+    });
+    $('#fillDemoKey').addEventListener('click', function () {
+      $('#licenseInput').value = CFG.demoKey || '';
+      $('#licenseInput').focus();
+    });
+    $('#demoUseBtn').addEventListener('click', function () {
+      closeModal('demoModal');
+      openModal('keyModal');
+      $('#licenseInput').value = CFG.demoKey || '';
+    });
+
+    $('#products').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-product]');
+      if (btn) checkout(btn.getAttribute('data-product'));
+    });
+
+    $('#downloadBtn').addEventListener('click', downloadCard);
+    $('#copyLinkBtn').addEventListener('click', copyLink);
+    $('#shareBtn').addEventListener('click', nativeShare);
+
+    // Custom Saju Art 3-Pack gallery (delegated: two gallery hosts share one state)
+    document.addEventListener('click', function (e) {
+      if (!e.target || !e.target.closest) return;
+      var setBtn = e.target.closest('[data-art-set]');
+      if (setBtn) { setArtSet(Number(setBtn.getAttribute('data-art-set'))); return; }
+      var styleBtn = e.target.closest('[data-art-style]');
+      if (styleBtn) { setArtStyle(styleBtn.getAttribute('data-art-style')); return; }
+      var fmtBtn = e.target.closest('[data-art-format]');
+      if (fmtBtn) { setArtFormat(fmtBtn.getAttribute('data-art-format')); return; }
+      var openBtn = e.target.closest('[data-art-open]');
+      if (openBtn) { openLightbox(Number(openBtn.getAttribute('data-art-open'))); return; }
+      var orderBtn = e.target.closest('[data-art-order]');
+      if (orderBtn) { orderArt(); return; }
+    });
+    $('#lightboxPrev').addEventListener('click', function () { stepLightbox(-1); });
+    $('#lightboxNext').addEventListener('click', function () { stepLightbox(1); });
+    $('#artCopyBtn').addEventListener('click', copyArtOrder);
+
+    $$('[data-close]').forEach(function (el) {
+      el.addEventListener('click', function () { closeModal(el.getAttribute('data-close')); });
+    });
+    document.addEventListener('keydown', function (e) {
+      var lb = document.getElementById('artLightbox');
+      if (lb && !lb.hidden) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); stepLightbox(-1); return; }
+        if (e.key === 'ArrowRight') { e.preventDefault(); stepLightbox(1); return; }
+      }
+      if (e.key === 'Escape') {
+        $$('.modal:not([hidden])').forEach(function (m) { closeModal(m.id); });
+      }
+    });
+  }
+
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () { /* offline shell optional */ });
+    });
+  }
+
+  function init() {
+    $('#hanjaToggle').checked = state.showHanja;
+    applyLanguage();
+    bind();
+    registerSW();
+    if (!restoreHash()) {
+      // Show home view by default
+      $('#viewResult').classList.add('hidden');
+      $('#viewHome').classList.remove('hidden');
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

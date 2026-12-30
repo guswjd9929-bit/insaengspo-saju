@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Insaengspo — Korean Saju, told like a story</title>
+<meta name="description" content="Your Korean birth chart (Saju · Four Pillars), told like a story. Find your Day Master, Five Element balance and a taste of 2027 Red Fire Goat — free, private, in your browser.">
+<meta name="theme-color" content="#0B1020">
+<meta name="color-scheme" content="dark">
+<meta property="og:title" content="Insaengspo — Korean Saju, told like a story">
+<meta property="og:description" content="Find your Day Master and Four Pillars free — no account, nothing leaves your device.">
+<meta property="og:type" content="website">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Insaengspo">
+<link rel="stylesheet" href="./fonts/fonts.css">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="bg-decor" aria-hidden="true">
+  <span class="glow glow-a"></span>
+  <span class="glow glow-b"></span>
+  <span class="stars"></span>
+</div>
+
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="#" id="brandLink" aria-label="Insaengspo">
+      <img class="brand-mark" src="./icons/icon-192.png" alt="" width="34" height="34">
+      <span class="brand-text">
+        <span class="brand-name" data-i18n="brand">INSAENGSPO</span>
+        <span class="brand-sub" data-i18n="brandSub">Korean Saju · told like a story</span>
+      </span>
+    </a>
+    <button class="lang-toggle" id="langToggle" type="button" aria-label="Switch language">
+      <span class="lang-opt" data-lang="en">EN</span><span class="lang-sep" aria-hidden="true">·</span><span class="lang-opt" data-lang="ko">한</span>
+    </button>
+  </header>
+
+  <main id="main">
+    <!-- ══════════════ HOME ══════════════ -->
+    <section id="viewHome" class="view">
+      <div class="hero">
+        <p class="eyebrow" data-i18n="heroEyebrow"></p>
+        <h1 class="hero-title" data-i18n="heroTitle"></h1>
+        <p class="hero-sub" data-i18n="heroSub"></p>
+      </div>
+
+      <form id="birthForm" class="card form-card" novalidate>
+        <h2 class="card-title" data-i18n="formTitle"></h2>
+
+        <div class="field-row">
+          <label class="field" for="birthDate">
+            <span class="field-label" data-i18n="labelDate"></span>
+            <input type="date" id="birthDate" name="birthDate" min="1920-01-01" max="2035-12-31" autocomplete="bday" required>
+          </label>
+          <label class="field" for="birthTime" id="timeField">
+            <span class="field-label" data-i18n="labelTime"></span>
+            <input type="time" id="birthTime" name="birthTime">
+          </label>
+        </div>
+
+        <label class="check" for="timeUnknown">
+          <input type="checkbox" id="timeUnknown">
+          <span class="check-mark" aria-hidden="true"></span>
+          <span class="check-text">
+            <span class="check-title" data-i18n="timeUnknown"></span>
+            <small data-i18n="timeUnknownHint"></small>
+          </span>
+        </label>
+
+        <div class="divider-soft"></div>
+
+        <label class="field" for="birthPlace">
+          <span class="field-label" data-i18n="labelPlace"></span>
+          <select id="birthPlace" name="birthPlace"></select>
+        </label>
+
+        <label class="check" for="tstCheck">
+          <input type="checkbox" id="tstCheck" checked>
+          <span class="check-mark" aria-hidden="true"></span>
+          <span class="check-text">
+            <span class="check-title" data-i18n="tstLabel"></span>
+            <small data-i18n="tstHint"></small>
+          </span>
+        </label>
+
+        <label class="check hidden" for="dstCheck" id="dstRow">
+          <input type="checkbox" id="dstCheck">
+          <span class="check-mark" aria-hidden="true"></span>
+          <span class="check-text">
+            <span class="check-title" data-i18n="dstLabel"></span>
+            <small data-i18n="dstHint"></small>
+          </span>
+        </label>
+
+        <p class="form-error" id="formError" role="alert" aria-live="polite"></p>
+
+        <button class="btn btn-gold btn-block" type="submit" id="submitBtn">
+          <span data-i18n="cta">Reveal my chart</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <p class="fine center" data-i18n="ctaNote"></p>
+      </form>
+
+      <div class="trust-row">
+        <span class="trust-pill">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+          <span data-i18n="privacyLine"></span>
+        </span>
+      </div>
+
+      <!-- Custom Saju Art 3-Pack gallery (home) -->
+      <div class="art-gallery-wrap" id="artGalleryHome" data-art-gallery data-art-context="home"></div>
+    </section>
+
+    <!-- ══════════════ RESULT ══════════════ -->
+    <section id="viewResult" class="view hidden" aria-live="polite">
+      <div class="result-head">
+        <p class="eyebrow" data-i18n="resultEyebrow"></p>
+        <h1 class="result-title" id="resultTitle"></h1>
+        <p class="result-nick" id="resultNick"></p>
+        <p class="result-born" id="resultBorn"></p>
+        <button class="link-btn" id="editBtn" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span data-i18n="edit"></span>
+        </button>
+      </div>
+
+      <!-- Four pillars -->
+      <div class="card pillars-card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow" data-i18n="pillarsSub"></p>
+            <h2 class="card-title" data-i18n="pillarsTitle"></h2>
+          </div>
+          <label class="switch" for="hanjaToggle">
+            <input type="checkbox" id="hanjaToggle">
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span class="switch-label" data-i18n="showHanja"></span>
+          </label>
+        </div>
+        <div class="pillars-grid" id="pillarsGrid"></div>
+        <p class="fine" id="pillarsNote"></p>
+      </div>
+
+      <!-- Day Master story -->
+      <div class="card dm-card">
+        <p class="eyebrow" data-i18n="dmEyebrow"></p>
+        <div class="dm-head">
+          <div class="dm-name-wrap">
+            <h2 class="dm-title" id="dmTitle"></h2>
+            <p class="dm-nick" id="dmNick"></p>
+          </div>
+          <span class="chip chip-elem" id="dmElemChip"></span>
+        </div>
+        <p class="dm-story" id="dmStory"></p>
+
+        <div class="dm-grid">
+          <div class="dm-block">
+            <h3 class="mini-title">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4 1.3 5.9L12 16.2 6.6 19.2 8 13.3 3.4 9.3l6-.7L12 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              <span data-i18n="dmStrengths"></span>
+            </h3>
+            <ul class="bullet-list" id="dmStrengths"></ul>
+          </div>
+          <div class="dm-block">
+            <h3 class="mini-title">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              <span data-i18n="dmLove"></span>
+            </h3>
+            <p class="dm-copy" id="dmLove"></p>
+          </div>
+          <div class="dm-block">
+            <h3 class="mini-title">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 20h16M6 20V9l6-4 6 4v11M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              <span data-i18n="dmWork"></span>
+            </h3>
+            <p class="dm-copy" id="dmWork"></p>
+          </div>
+          <div class="dm-block">
+            <h3 class="mini-title">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 4a8 8 0 108 8c-4.4 0-8-3.6-8-8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              <span data-i18n="dmShadow"></span>
+            </h3>
+            <p class="dm-copy" id="dmShadow"></p>
+          </div>
+        </div>
+
+        <div class="balance-tip">
+          <span class="balance-tip-label" data-i18n="dmBalance"></span>
+          <p id="dmBalance"></p>
+        </div>
+      </div>
+
+      <!-- Five elements -->
+      <div class="card elements-card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow" data-i18n="elementsSub"></p>
+            <h2 class="card-title" data-i18n="elementsTitle"></h2>
+          </div>
+        </div>
+        <div class="radar-wrap" id="radarWrap"></div>
+        <div class="bars" id="barsList"></div>
+        <div class="elem-chips" id="elemChips"></div>
+        <p class="fine" data-i18n="weightedNote"></p>
+      </div>
+
+      <!-- 2027 preview -->
+      <div class="card y2027-card" id="y2027Card">
+        <p class="eyebrow" data-i18n="y2027Eyebrow"></p>
+        <h2 class="card-title" data-i18n="y2027Title"></h2>
+        <p class="fine" data-i18n="y2027Starts"></p>
+        <div class="y2027-hero">
+          <span class="y2027-kw-label" data-i18n="y2027Keyword"></span>
+          <p class="y2027-kw" id="y2027Kw"></p>
+          <div class="tg-chips" id="y2027TenGods"></div>
+        </div>
+        <p class="y2027-line" id="y2027Line"></p>
+        <div class="relation-box">
+          <span class="relation-tag" id="y2027RelTag"></span>
+          <p id="y2027RelLine"></p>
+        </div>
+        <p class="y2027-tip" id="y2027Tip"></p>
+        <div class="y2027-locked" id="y2027Locked">
+          <div class="locked-preview" aria-hidden="true" id="lockedPreview"></div>
+          <div class="locked-veil">
+            <div class="locked-title" data-i18n="y2027LockedTitle"></div>
+            <p class="locked-desc" data-i18n="y2027LockedDesc"></p>
+            <button class="btn btn-gold btn-block" id="unlockBtn" type="button" data-i18n="unlockBtn"></button>
+            <button class="link-btn center" id="haveKeyBtn" type="button" data-i18n="haveKey"></button>
+          </div>
+        </div>
+        <div class="y2027-unlocked hidden" id="y2027Unlocked">
+          <div class="unlocked-head">
+            <span class="chip chip-unlocked" data-i18n="unlocked"></span>
+          </div>
+          <p class="fine" data-i18n="unlockedNote"></p>
+          <ol class="month-list" id="monthList"></ol>
+          <p class="fine" data-i18n="monthNote"></p>
+        </div>
+      </div>
+
+      <!-- Today -->
+      <div class="card today-card">
+        <p class="eyebrow" data-i18n="todayEyebrow"></p>
+        <h2 class="card-title" data-i18n="todayTitle"></h2>
+        <p class="today-date" id="todayDate"></p>
+        <p class="today-pillar" id="todayPillar"></p>
+        <p class="today-line" id="todayLine"></p>
+      </div>
+
+      <!-- Share card -->
+      <div class="card share-section">
+        <p class="eyebrow" data-i18n="shareEyebrow"></p>
+        <h2 class="card-title" data-i18n="shareTitle"></h2>
+        <p class="fine" data-i18n="shareSub"></p>
+        <div class="share-preview">
+          <canvas id="shareCanvas" width="1080" height="1920" aria-label="Share card preview"></canvas>
+        </div>
+        <div class="share-actions">
+          <button class="btn btn-gold" id="downloadBtn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-i18n="downloadPng"></span>
+          </button>
+          <button class="btn btn-ghost" id="copyLinkBtn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3A4 4 0 0013 5.3l-1 1M14 10a4 4 0 00-5.7 0l-3 3A4 4 0 0011 18.7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span data-i18n="copyLink"></span>
+          </button>
+          <button class="btn btn-ghost hidden" id="shareBtn" type="button" data-i18n="shareNative"></button>
+        </div>
+        <p class="fine center" data-i18n="cardReady"></p>
+      </div>
+
+      <!-- Custom Saju Art 3-Pack gallery (result, leads into the shop) -->
+      <div class="art-gallery-wrap" id="artGalleryResult" data-art-gallery data-art-context="result"></div>
+
+      <!-- Shop -->
+      <div class="shop-head">
+        <p class="eyebrow" data-i18n="shopEyebrow"></p>
+        <h2 class="section-title" data-i18n="shopTitle"></h2>
+        <p class="hero-sub small" data-i18n="shopSub"></p>
+      </div>
+      <div class="products" id="products"></div>
+      <div class="center">
+        <button class="link-btn" id="shopKeyBtn" type="button" data-i18n="haveKeyLink"></button>
+      </div>
+
+      <!-- Rules & privacy -->
+      <details class="card rules-card">
+        <summary>
+          <span data-i18n="rulesTitle"></span>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </summary>
+        <ul class="rules-list">
+          <li data-i18n="rule1"></li>
+          <li data-i18n="rule2"></li>
+          <li data-i18n="rule3"></li>
+          <li data-i18n="rule4"></li>
+          <li data-i18n="rule5"></li>
+          <li data-i18n="rule6"></li>
+          <li data-i18n="rule7"></li>
+        </ul>
+      </details>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p class="footer-brand" data-i18n="footerRights"></p>
+    <p class="footer-ai" data-i18n="aiLine"></p>
+    <div class="disclaimer-box">
+      <strong data-i18n="disclaimerTitle"></strong>
+      <p data-i18n="disclaimer"></p>
+      <p lang="ko" id="disclaimerKo"></p>
+    </div>
+    <p class="footer-privacy" data-i18n="privacyLine"></p>
+  </footer>
+</div>
+
+<!-- ══════════════ LICENSE KEY MODAL ══════════════ -->
+<div class="modal" id="keyModal" hidden>
+  <div class="modal-backdrop" data-close="keyModal"></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
+    <button class="modal-close" type="button" data-close="keyModal" aria-label="Close">×</button>
+    <p class="eyebrow" data-i18n="modalTitle"></p>
+    <h2 id="keyModalTitle" data-i18n="modalKeyTitle"></h2>
+    <p class="modal-desc" data-i18n="modalKeyDesc"></p>
+    <input class="modal-input" id="licenseInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="modalKeyPlaceholder">
+    <p class="modal-msg" id="keyMsg" role="alert" aria-live="polite"></p>
+    <button class="btn btn-gold btn-block" id="verifyBtn" type="button" data-i18n="modalKeyBtn"></button>
+    <div class="demo-note" id="keyDemoNote" hidden>
+      <p data-i18n="modalKeyDemoNote"></p>
+      <button class="btn btn-ghost btn-small" id="fillDemoKey" type="button"><span data-i18n="modalDemoUseBtn"></span> · <code id="demoKeyLabel"></code></button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ DEMO CHECKOUT MODAL ══════════════ -->
+<div class="modal" id="demoModal" hidden>
+  <div class="modal-backdrop" data-close="demoModal"></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="demoModalTitle">
+    <button class="modal-close" type="button" data-close="demoModal" aria-label="Close">×</button>
+    <h2 id="demoModalTitle" data-i18n="modalDemoTitle"></h2>
+    <p class="modal-desc" data-i18n="modalDemoDesc"></p>
+    <p class="demo-key-line"><span data-i18n="modalDemoKeyLabel"></span>: <code id="demoKeyLabel2"></code></p>
+    <button class="btn btn-gold btn-block" id="demoUseBtn" type="button" data-i18n="modalDemoUseBtn"></button>
+    <button class="btn btn-ghost btn-block" type="button" data-close="demoModal" data-i18n="modalClose"></button>
+  </div>
+</div>
+
+<!-- ══════════════ ART LIGHTBOX MODAL ══════════════ -->
+<div class="modal" id="artLightbox" hidden>
+  <div class="modal-backdrop" data-close="artLightbox"></div>
+  <div class="art-lightbox-panel" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <button class="modal-close" type="button" data-close="artLightbox" aria-label="Close">×</button>
+    <div class="art-lightbox-img">
+      <img id="lightboxImg" src="./assets/art/art-editorial-01.webp" alt="" width="720" height="1280">
+    </div>
+    <div class="art-lightbox-meta">
+      <p class="eyebrow" id="lightboxEyebrow"></p>
+      <h2 id="lightboxTitle"></h2>
+      <p class="art-lightbox-desc" id="lightboxDesc"></p>
+      <div class="art-lightbox-nav">
+        <button class="btn btn-ghost btn-small" id="lightboxPrev" type="button"><span data-i18n="artLightboxPrev"></span></button>
+        <span class="art-lightbox-count" id="lightboxCount"></span>
+        <button class="btn btn-ghost btn-small" id="lightboxNext" type="button"><span data-i18n="artLightboxNext"></span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ ART ORDER SUMMARY MODAL ══════════════ -->
+<div class="modal" id="artOrderModal" hidden>
+  <div class="modal-backdrop" data-close="artOrderModal"></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="artOrderTitle">
+    <button class="modal-close" type="button" data-close="artOrderModal" aria-label="Close">×</button>
+    <p class="eyebrow" data-i18n="artOrderEyebrow"></p>
+    <h2 id="artOrderTitle" data-i18n="artOrderTitle"></h2>
+    <p class="modal-desc" data-i18n="artOrderDesc"></p>
+    <div class="order-sheet">
+      <div class="order-row"><span data-i18n="artOrderItemLabel"></span><b data-i18n="artOrderItemValue"></b></div>
+      <div class="order-row"><span data-i18n="artOrderDmLabel"></span><b id="artOrderDm"></b></div>
+      <div class="order-row"><span data-i18n="artStyleLabel"></span><b id="artOrderStyle"></b></div>
+      <div class="order-row"><span data-i18n="artFormatLabel"></span><b id="artOrderFormat"></b></div>
+      <div class="order-row"><span data-i18n="artOrderPiecesLabel"></span><b id="artOrderPieces"></b></div>
+      <div class="order-row order-row-total"><span data-i18n="artOrderTotalLabel"></span><b>+$4.99</b></div>
+    </div>
+    <p class="modal-desc art-order-note" data-i18n="artOrderDemoNote"></p>
+    <button class="btn btn-gold btn-block" id="artCopyBtn" type="button" data-i18n="artCopyBtn"></button>
+    <button class="btn btn-ghost btn-block" type="button" data-close="artOrderModal" data-i18n="modalClose"></button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="./config.js"></script>
+<script src="./saju-engine.js"></script>
+<script src="./content-i18n.js"></script>
+<script src="./share-card.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
