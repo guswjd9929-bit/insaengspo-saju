@@ -1222,7 +1222,7 @@
     var b = koBirthSummary();
     if (b) {
       html += '<p>생년월일시 ' + esc(b.birth) + ' (양력) · ' + esc(b.place) + '</p>';
-      html += '<p>진태양시 ' + esc(b.tst) + '</p>';
+      html += '<p>' + esc(state.input.unknownTime ? b.tst : ('진태양시 ' + b.tst)) + '</p>';
       html += '<p>일간 <b>' + esc(b.dm) + '</b> · 원국 ' + esc(b.gz) + '</p>';
     } else {
       html += '<p>' + esc(t('koPreviewNoChart')) + '</p>';
