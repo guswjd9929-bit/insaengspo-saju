@@ -298,6 +298,8 @@
         <p class="hero-sub small" data-i18n="shopSub"></p>
       </div>
       <div class="products" id="products"></div>
+      <!-- Korean direct-sales track (KO mode only) — rendered in place of #products -->
+      <div class="products" id="koShop" hidden></div>
       <div class="center">
         <button class="link-btn" id="shopKeyBtn" type="button" data-i18n="haveKeyLink"></button>
       </div>
@@ -405,7 +407,7 @@
       <div class="order-row"><span data-i18n="artStyleLabel"></span><b id="artOrderStyle"></b></div>
       <div class="order-row"><span data-i18n="artFormatLabel"></span><b id="artOrderFormat"></b></div>
       <div class="order-row"><span data-i18n="artOrderPiecesLabel"></span><b id="artOrderPieces"></b></div>
-      <div class="order-row order-row-total"><span data-i18n="artOrderTotalLabel"></span><b>+$4.99</b></div>
+      <div class="order-row order-row-total"><span data-i18n="artOrderTotalLabel"></span><b id="artOrderTotal">+$4.99</b></div>
     </div>
     <p class="modal-desc art-order-note" data-i18n="artOrderDemoNote"></p>
     <button class="btn btn-gold btn-block" id="artCopyBtn" type="button" data-i18n="artCopyBtn"></button>

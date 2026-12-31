@@ -284,10 +284,10 @@
         y2027Sky: '하늘의 기운',
         y2027Earth: '땅의 기운',
         y2027Relation: '2027 양(未)과 내 일지의 관계',
-        y2027LockedTitle: '2027 12개월 가이드',
-        y2027LockedDesc: '일간과 2027년 12개 월건으로 만든, 달마다의 밀어붙이기 · 행동 · 충전 지도.',
-        unlockBtn: '2027 풀 리포트 잠금 해제 — $4.99',
-        haveKey: '라이선스 키가 있으신가요?',
+        y2027LockedTitle: '2027 12개월 가이드 — 풀 리포트에 담겨 있어요',
+        y2027LockedDesc: '일간과 2027년 12개 월건으로 만든, 달마다의 밀어붙이기 · 행동 · 충전 지도. 2027 정미년 풀 리포트(19,900원)에 통째로 담겨요.',
+        unlockBtn: '2027 풀 리포트 카톡으로 신청 — 19,900원',
+        haveKey: '라이선스 키(해외 구매)로 잠금 해제',
         unlocked: '잠금 해제됨',
         unlockedNote: '인생스포를 응원해 주셔서 감사해요. 2027년 월별 지도가 열렸어요.',
         monthNote: '월건은 2027년 절기 경계(KASI)를 따랐어요. ‘밀어붙이기’ 달은 실행과 노출에, ‘행동’ 달은 만들고 손 내밀기에, ‘충전’ 달은 배움·휴식·정비에 좋아요.',
@@ -302,14 +302,14 @@
         shareNative: '공유하기',
         linkCopied: '링크를 복사했어요',
         cardReady: '기기에서 렌더링했어요',
-        shopEyebrow: 'READINGS · 구독 없음',
-        shopTitle: '더 깊이 보고 싶다면 — 한 번만 결제',
-        shopSub: '리딩 하나에 결제 한 번. 구독도, 자동 결제도, 계정도 없어요.',
+        shopEyebrow: '인생스포 · 카톡 1:1 직판',
+        shopTitle: '더 깊이 보고 싶다면 — 카톡으로 바로 신청',
+        shopSub: '2027 맛보기 9,900원부터. 카톡 1:1로 안내하고 계좌이체(수수료 0%)로 결제해요. 구독도, 자동 결제도, 계정도 없어요.',
         launchPrice: '런칭가',
         regPrice: '정가',
-        bestValue: '가장 알찬 구성',
+        bestValue: '주력 · 인기',
         getBtn: '구매하기',
-        haveKeyLink: '라이선스 키가 있으신가요? 여기서 잠금 해제',
+        haveKeyLink: '해외 구매 라이선스 키가 있으신가요? 여기서 잠금 해제',
         rulesTitle: '계산 방식과 저장하지 않는 것들',
         rule1: '년주는 1월 1일이 아니라 입춘(태양 황경 315°)에서 바뀌어요.',
         rule2: '월주는 12절기(節氣) 경계에서 바뀌고, 태양 황경으로 분 단위까지 계산해요(1920~2035년).',
@@ -350,7 +350,26 @@
         modalClose: '알겠어요',
         close: '닫기',
         modalTitle: '잠금 해제',
-        artEyebrow: 'CUSTOM SAJU ART · 3종 세트 · +$4.99',
+        // ── Korean direct-sales track (KO mode only) ──
+        koConvertEyebrow: '원클릭 신청',
+        koConvertTitle: '내 정보를 복사해 카톡에 붙여넣으면 끝',
+        koConvertDesc: '생년월일시 · 진태양시 보정 여부 · 일간 · 사주 원국 한 줄이 자동으로 담겨요. 1:1 카톡 오픈채팅에 붙여넣으면 상담과 입금 안내가 바로 이어져요.',
+        koPreviewLabel: '이 내용이 복사돼요',
+        koPreviewNoChart: '생년월일시 · 일간 · 사주 원국은 사주를 보면 자동으로 담겨요.',
+        koCopyBtn: '내 정보 복사하기',
+        koCopiedToast: '내 정보를 복사했어요 — 카톡에 붙여넣어 주세요',
+        koKakaoBtn: '카톡 1:1 오픈채팅 바로 열기',
+        koApplyLink: '상세 안내·신청서 보기',
+        koAppliedToast: '{name} 신청 문구를 복사했어요 — 카톡에 붙여넣어 주세요',
+        koNoteFee: '수수료 0% — 카톡 1:1 상담 후 계좌이체로 결제해요. 구독·자동 결제 없음',
+        koNotePrivacy: '개인정보 최소 수집 — 생년월일시·출생지·질문만 받고, 리포트 발송 후 안전하게 파기해요',
+        koNoteAi: 'AI 보조 고지 — 만세력 기반 풀이를 AI가 돕고, 인생스포가 직접 검수·편집해요',
+        koTstOn: '적용',
+        koTstOff: '미적용',
+        koTstUnknown: '시각 모름 — 년·월·일 세 기둥으로 계산',
+        koPickPrefix: '상품',
+        koArtLabel: '사주 아트 3종',
+        artEyebrow: 'CUSTOM SAJU ART · 3종 세트 · +5,000원',
         artTitle: '내 사주를, 그림으로.',
         artSub: '원국 초상화, 개운 아트, 2027 부적 — 내 사주에 맞춰 그리는 3장. 실제 인생스포 사주아트 샘플을 넣었어요. 카드를 탭하면 크게 볼 수 있어요.',
         artSamplesLabel: '실제 샘플',
@@ -382,15 +401,15 @@
         artSummaryLabel: '선택 요약',
         artSummaryDm: '일간',
         artSummaryNoDm: '사주를 보면 일간이 자동 반영돼요',
-        artOrderBtn: '사주 아트 3종 주문하기 — $4.99',
-        artOrderNote: '리딩에 추가 가능 · 고해상도 3장 · 내 사주에 맞춰 제작',
+        artOrderBtn: '이 화풍·용도로 아트 옵션 신청하기 · +5,000원',
+        artOrderNote: '리딩에 추가 가능 · 고해상도 3장(원본+카드형 6장) · 내 사주에 맞춰 제작',
         artLightboxPrev: '‹ 이전',
         artLightboxNext: '다음 ›',
         artOrderEyebrow: 'CUSTOM SAJU ART · 3종 세트',
         artOrderTitle: '나만의 사주 아트 3종 세트',
         artOrderDesc: '주문에 담길 내용을 먼저 확인해 주세요. 아직 결제는 이뤄지지 않았어요 — 미리보기 빌드에는 결제가 연결되어 있지 않아요.',
         artOrderItemLabel: '상품',
-        artOrderItemValue: '나만의 사주 아트 3종 세트 (+$4.99)',
+        artOrderItemValue: '나만의 사주 아트 3종 세트 (+5,000원)',
         artOrderDmLabel: '일간',
         artOrderDmUnknown: '자동 — 내 사주 기준',
         artOrderPiecesLabel: '구성',
@@ -398,7 +417,7 @@
         artOrderDemoNote: 'Gumroad가 연결되면(config.js → gumroad.art) 이 버튼이 선택한 화풍·용도·일간을 링크에 담아 결제 페이지를 열고, 요약을 클립보드에 복사해요.',
         artCopyBtn: '주문 요약 복사',
         artCopyDone: '주문 요약을 복사했어요',
-        artCopyTitle: '인생스포 — 나만의 사주 아트 3종 세트 (+$4.99)',
+        artCopyTitle: '인생스포 — 나만의 사주 아트 3종 세트 (+5,000원)',
         artCopyDisclaimer: '자기 성찰과 오락 목적의 안내이며 의료·법률·재무 조언이 아닙니다.',
         products: {
           forecast: {
@@ -746,7 +765,51 @@
       { id: 'story', price: '$7.99', was: '$9.99', tag: null },
       { id: 'art', price: '+$4.99', was: null, tag: null },
       { id: 'bundle', price: '$14.99', was: '$17.97', tag: 'best' }
-    ]
+    ],
+
+    // ─────────────────────────────────────────────────────────────
+    //  Korean direct-sales track (KO mode only) — 카톡 1:1 직판
+    //  Used only when the app language is KO; EN keeps the Gumroad flow.
+    // ─────────────────────────────────────────────────────────────
+    koDirect: {
+      kakaoUrl: 'https://open.kakao.com/o/sIsos82i',
+      applyUrl: 'https://guswjd9929-bit.github.io/-/',
+      products: [
+        {
+          id: 'taste',
+          title: '2027 맛보기 리포트',
+          price: '9,900원',
+          note: '라이트 · 약 5~6쪽 PDF',
+          desc: '2027 정미년 핵심 총운과 키워드 3, 주의할 달 한눈에 보기 — 처음 보시는 분께.',
+          cta: '맛보기 신청하기'
+        },
+        {
+          id: 'full',
+          title: '2027 정미년 풀 리포트',
+          price: '19,900원',
+          note: '스탠다드 · 약 10~12쪽 PDF',
+          tag: 'best',
+          desc: '총운 · 재물 · 직장/이직 · 연애/가정 + 상·하반기 흐름과 2027 12개월 가이드, 개운 팁까지.',
+          cta: '풀 리포트 신청하기'
+        },
+        {
+          id: 'couple',
+          title: '커플 · 재회 궁합 리포트',
+          price: '29,900원',
+          note: '2인 분석 · 약 14쪽 PDF',
+          desc: '두 사람의 속마음·끌림·연애 스타일 차이, 자주 싸우는 포인트와 2027 재회 타이밍.',
+          cta: '궁합 신청하기'
+        },
+        {
+          id: 'art',
+          title: '맞춤 사주 아트 3종 세트 (옵션)',
+          price: '+5,000원',
+          note: '원본+카드형 6장 · 고해상도',
+          desc: '원국 초상화 · 용신 개운 그림 · 2027 부적 — 내 사주에 맞춰 새로 그리는 3종.',
+          cta: '아트 옵션 신청하기'
+        }
+      ]
+    }
   };
 
   global.INSAENGSPO_CONTENT = CONTENT;

@@ -11,6 +11,11 @@
   var E = window.SajuEngine;
   var ShareCard = window.ShareCard;
 
+  // Korean direct-sales track (KO mode only) — 카톡 1:1 직판
+  var KO_DIRECT = C.koDirect || {};
+  var KO_KAKAO_URL = KO_DIRECT.kakaoUrl || 'https://open.kakao.com/o/sIsos82i';
+  var KO_APPLY_URL = KO_DIRECT.applyUrl || 'https://guswjd9929-bit.github.io/-/';
+
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
@@ -36,7 +41,8 @@
     unlocked: LS.get('insaengspo_unlocked', '0') === '1',
     unlockWelcome: false,
     chart: null,
-    input: null
+    input: null,
+    koPick: 'full' // selected product in the KO direct-sales shop
   };
 
   var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -138,6 +144,8 @@
     $$('#langToggle .lang-opt').forEach(function (el) {
       el.classList.toggle('is-active', el.getAttribute('data-lang') === state.lang);
     });
+    var artTotal = $('#artOrderTotal');
+    if (artTotal) artTotal.textContent = state.lang === 'ko' ? '+5,000원' : '+$4.99';
     buildCitySelect();
     buildDateSelects();
     buildProducts();
@@ -458,6 +466,7 @@
     renderToday();
     renderShare();
     updateArtUI();
+    updateKoShopPick();
   }
 
   function renderHead() {
@@ -625,6 +634,9 @@
     $('#elemChips').innerHTML = chips.join('');
   }
 
+  // 2027 card: in KO the locked 12-month guide points to the Korean full report
+  // (Kakao direct sales). The license-key modal itself stays intact for
+  // existing overseas key buyers (?key= / ?unlock=1 / "라이선스 키" link).
   function render2027() {
     var ch = state.chart, dm = ch.dayMaster;
     var y = C.year2027[dm];
@@ -1050,7 +1062,7 @@
       t('artStyleLabel') + ': ' + t(artStyleDef(artState.style).nameKey),
       t('artFormatLabel') + ': ' + t(f.nameKey) + ' (' + f.ratio + ')',
       t('artOrderPiecesLabel') + ': ' + artPiecesText(),
-      t('artOrderTotalLabel') + ': +$4.99',
+      t('artOrderTotalLabel') + ': ' + (state.lang === 'ko' ? '+5,000원' : '+$4.99'),
       t('artCopyDisclaimer')
     ].join('\n');
   }
@@ -1062,6 +1074,8 @@
     var pc = $('#artOrderPieces'); if (pc) pc.textContent = artPiecesText();
   }
   function orderArt() {
+    // KO: the art 3-pack is a +5,000원 add-on ordered through Kakao 1:1
+    if (state.lang === 'ko') { koApply('art'); return; }
     var url = artOrderUrl();
     if (url) {
       var text = artOrderText();
@@ -1092,7 +1106,22 @@
   // ─────────────────────────────────────────────────────────────
   function buildProducts() {
     var host = $('#products');
+    var koHost = $('#koShop');
     if (!host) return;
+    if (state.lang === 'ko') {
+      // KO two-track: free reading stays free; only the paid shop below
+      // switches from Gumroad ($) to the KRW Kakao direct-sales cards.
+      host.innerHTML = '';
+      host.classList.add('hidden');
+      if (koHost) {
+        koHost.innerHTML = koShopHTML();
+        koHost.classList.remove('hidden');
+      }
+      updateKoShopPick();
+      return;
+    }
+    if (koHost) { koHost.innerHTML = ''; koHost.classList.add('hidden'); }
+    host.classList.remove('hidden');
     var uiProducts = C.ui[state.lang].products;
     host.innerHTML = C.products.map(function (p) {
       var info = uiProducts[p.id];
@@ -1123,6 +1152,149 @@
       return;
     }
     openModal('demoModal');
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Korean direct-sales track (KO mode only) — 카톡 1:1 직판
+  //  · Product cards in KRW (9,900 / 19,900 / 29,900 / +5,000)
+  //  · One-tap handoff: copy the birth info + Day Master + chart line
+  //    and jump straight into the 1:1 Kakao open chat
+  //  · Secondary: the full guide & application form page
+  // ─────────────────────────────────────────────────────────────
+  function koProductById(id) {
+    var list = KO_DIRECT.products || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return list[1] || list[0] || { id: 'full', title: '', price: '', note: '', desc: '', cta: '' };
+  }
+  function koPillarShort(p) {
+    if (!p) return '';
+    return C.stems[p.stemIdx].title.ko + '·' + C.branches[p.branchIdx].ko;
+  }
+  function koBirthSummary() {
+    if (!state.input || !state.chart) return null;
+    var inp = state.input, ch = state.chart, city = cityById(inp.cityId);
+    var birth = inp.y + '년 ' + inp.m + '월 ' + inp.d + '일' + (inp.unknownTime ? '' : ' ' + pad2(inp.h) + ':' + pad2(inp.min));
+    var tst;
+    if (inp.unknownTime) tst = t('koTstUnknown');
+    else if (ch.resolved.tstApplied) tst = t('koTstOn') + ' (시계 ' + pad2(inp.h) + ':' + pad2(inp.min) + ' → 진태양시 ' + ch.resolved.effectiveTime + ')';
+    else tst = t('koTstOff');
+    var dmS = C.stems[ch.dayMaster];
+    var keys = ['year', 'month', 'day', 'hour'];
+    var gz = keys.map(function (k) {
+      var p = ch.pillars[k];
+      return p ? koPillarShort(p) : null;
+    }).filter(Boolean).join(' / ');
+    var hasHour = !!ch.pillars.hour;
+    return {
+      birth: birth,
+      place: L(city.name) + (inp.dst ? ' · 서머타임 보정' : ''),
+      tst: tst,
+      dm: dmS.title.ko + ' (' + dmS.name.ko + ')',
+      gz: gz,
+      gzTail: hasHour ? '(년·월·일·시)' : '(년·월·일 · 시주 모름)'
+    };
+  }
+  function koArtChoiceText() {
+    var f = artFormatDef(artState.format);
+    return t(artStyleDef(artState.style).nameKey) + ' · ' + t(f.nameKey) + ' (' + f.ratio + ')';
+  }
+  function buildKoInfoText(productId) {
+    var p = koProductById(productId || state.koPick);
+    var lines = ['[인생스포 신청 문의]'];
+    lines.push('· 상품: ' + p.title + ' — ' + p.price);
+    var b = koBirthSummary();
+    if (b) {
+      lines.push('· 생년월일시: ' + b.birth + ' (양력)');
+      lines.push('· 출생지: ' + b.place);
+      lines.push('· 진태양시 보정: ' + b.tst);
+      lines.push('· 일간: ' + b.dm);
+      lines.push('· 사주 원국: ' + b.gz + ' ' + b.gzTail);
+    } else {
+      lines.push('· 생년월일시: (사주를 본 뒤 자동으로 담겨요)');
+    }
+    if (p.id === 'art') lines.push('· 사주 아트 3종: ' + koArtChoiceText());
+    lines.push('— 이 내용으로 신청할게요.');
+    return lines.join('\n');
+  }
+  function koPreviewHTML() {
+    var p = koProductById(state.koPick);
+    var html = '<span class="ko-preview-label">' + esc(t('koPreviewLabel')) + '</span>';
+    var b = koBirthSummary();
+    if (b) {
+      html += '<p>생년월일시 ' + esc(b.birth) + ' (양력) · ' + esc(b.place) + '</p>';
+      html += '<p>진태양시 ' + esc(b.tst) + '</p>';
+      html += '<p>일간 <b>' + esc(b.dm) + '</b> · 원국 ' + esc(b.gz) + '</p>';
+    } else {
+      html += '<p>' + esc(t('koPreviewNoChart')) + '</p>';
+    }
+    html += '<p>' + esc(t('koPickPrefix')) + ' <b>' + esc(p.title + ' — ' + p.price) + '</b></p>';
+    if (p.id === 'art') html += '<p>' + esc(t('koArtLabel')) + ' <b>' + esc(koArtChoiceText()) + '</b></p>';
+    return html;
+  }
+  function koShopHTML() {
+    var list = KO_DIRECT.products || [];
+    var cards = list.map(function (p) {
+      var isBest = p.tag === 'best';
+      return '<article class="product ko-product' + (isBest ? ' product-best' : '') + '" data-ko-card="' + esc(p.id) + '">' +
+        (isBest ? '<span class="product-badge">' + esc(t('bestValue')) + '</span>' : '') +
+        '<div class="product-top">' +
+          '<h3 class="product-title">' + esc(p.title) + '</h3>' +
+          '<div class="product-price">' +
+            '<div class="price-now">' + esc(p.price) + '</div>' +
+            '<div class="price-launch">' + esc(p.note) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<p class="product-desc">' + esc(p.desc) + '</p>' +
+        '<button class="btn btn-gold" type="button" data-ko-apply="' + esc(p.id) + '">' + esc(p.cta) + ' · ' + esc(p.price) + '</button>' +
+        '</article>';
+    }).join('');
+
+    var convert = '<div class="card ko-convert" id="koConvert">' +
+      '<p class="eyebrow">' + esc(t('koConvertEyebrow')) + '</p>' +
+      '<h3 class="ko-convert-title">' + esc(t('koConvertTitle')) + '</h3>' +
+      '<p class="ko-convert-desc">' + esc(t('koConvertDesc')) + '</p>' +
+      '<div class="ko-info-preview" id="koInfoPreview">' + koPreviewHTML() + '</div>' +
+      '<div class="ko-convert-actions">' +
+        '<button class="btn btn-gold btn-block" id="koCopyInfoBtn" type="button">' + esc(t('koCopyBtn')) + '</button>' +
+        '<a class="btn btn-ghost btn-block ko-kakao" id="koKakaoBtn" href="' + esc(KO_KAKAO_URL) + '" target="_blank" rel="noopener">' + esc(t('koKakaoBtn')) + '</a>' +
+        '<a class="link-btn center ko-apply-link" id="koApplyLink" href="' + esc(KO_APPLY_URL) + '" target="_blank" rel="noopener">' + esc(t('koApplyLink')) + '</a>' +
+      '</div>' +
+      '<ul class="ko-notes">' +
+        '<li>' + esc(t('koNoteFee')) + '</li>' +
+        '<li>' + esc(t('koNotePrivacy')) + '</li>' +
+        '<li>' + esc(t('koNoteAi')) + '</li>' +
+      '</ul>' +
+      '</div>';
+
+    return cards + convert;
+  }
+  function updateKoShopPick() {
+    if (state.lang !== 'ko') return;
+    $$('.ko-product').forEach(function (card) {
+      card.classList.toggle('is-picked', card.getAttribute('data-ko-card') === state.koPick);
+    });
+    var prev = $('#koInfoPreview');
+    if (prev) prev.innerHTML = koPreviewHTML();
+  }
+  function copyPlainText(text, done) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text, done); });
+    } else {
+      legacyCopy(text, done);
+    }
+  }
+  function koCopyInfo() {
+    copyPlainText(buildKoInfoText(state.koPick), function () { showToast(t('koCopiedToast')); });
+  }
+  // One tap: copy the inquiry text, then open the 1:1 Kakao open chat.
+  function koApply(id) {
+    var p = koProductById(id);
+    state.koPick = p.id;
+    updateKoShopPick();
+    copyPlainText(buildKoInfoText(p.id), function () {
+      showToast(t('koAppliedToast').replace('{name}', p.title));
+    });
+    window.open(KO_KAKAO_URL, '_blank', 'noopener');
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -1332,7 +1504,10 @@
       if (state.chart) showHome(); else window.scrollTo(0, 0);
     });
 
-    $('#unlockBtn').addEventListener('click', function () { openModal('keyModal'); });
+    $('#unlockBtn').addEventListener('click', function () {
+      if (state.lang === 'ko') { koApply('full'); return; }
+      openModal('keyModal');
+    });
     $('#haveKeyBtn').addEventListener('click', function () { openModal('keyModal'); });
     $('#shopKeyBtn').addEventListener('click', function () { openModal('keyModal'); });
     $('#verifyBtn').addEventListener('click', verifyLicense);
@@ -1354,6 +1529,17 @@
       var btn = e.target.closest('[data-product]');
       if (btn) checkout(btn.getAttribute('data-product'));
     });
+
+    // Korean direct-sales shop (re-rendered on language switch → delegated)
+    var koHost = $('#koShop');
+    if (koHost) {
+      koHost.addEventListener('click', function (e) {
+        if (!e.target || !e.target.closest) return;
+        var applyBtn = e.target.closest('[data-ko-apply]');
+        if (applyBtn) { koApply(applyBtn.getAttribute('data-ko-apply')); return; }
+        if (e.target.closest('#koCopyInfoBtn')) { koCopyInfo(); return; }
+      });
+    }
 
     $('#downloadBtn').addEventListener('click', downloadCard);
     $('#copyLinkBtn').addEventListener('click', copyLink);
