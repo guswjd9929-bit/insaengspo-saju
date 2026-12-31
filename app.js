@@ -15,6 +15,7 @@
   var KO_DIRECT = C.koDirect || {};
   var KO_KAKAO_URL = KO_DIRECT.kakaoUrl || 'https://open.kakao.com/o/sIsos82i';
   var KO_APPLY_URL = KO_DIRECT.applyUrl || 'https://guswjd9929-bit.github.io/-/';
+  var KO_GOODS_URL = KO_DIRECT.goodsUrl || 'https://marpple.shop/kr/insaengspo';
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -1266,7 +1267,17 @@
       '</ul>' +
       '</div>';
 
-    return cards + convert;
+    // Quiet goods banner at the very bottom of the KO direct-sales section.
+    // Rendered only by koShopHTML(), so EN mode never contains it.
+    var goods = '<aside class="ko-goods" id="koGoodsBanner" aria-label="' + esc(t('koGoodsLabel')) + '">' +
+      '<p class="ko-goods-title">' + esc(t('koGoodsTitle')) + '</p>' +
+      '<p class="ko-goods-desc">' + esc(t('koGoodsDesc')) + '</p>' +
+      '<a class="ko-goods-link" id="koGoodsLink" href="' + esc(KO_GOODS_URL) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span>' + esc(t('koGoodsBtn')) + '</span><span class="ko-goods-arrow" aria-hidden="true">→</span>' +
+      '</a>' +
+      '</aside>';
+
+    return cards + convert + goods;
   }
   function updateKoShopPick() {
     if (state.lang !== 'ko') return;

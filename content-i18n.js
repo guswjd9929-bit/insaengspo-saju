@@ -364,6 +364,11 @@
         koNoteFee: '수수료 0% — 카톡 1:1 상담 후 계좌이체로 결제해요. 구독·자동 결제 없음',
         koNotePrivacy: '개인정보 최소 수집 — 생년월일시·출생지·질문만 받고, 리포트 발송 후 안전하게 파기해요',
         koNoteAi: 'AI 보조 고지 — 만세력 기반 풀이를 AI가 돕고, 인생스포가 직접 검수·편집해요',
+        // ── Marpple Shop goods banner (KO mode only, v1.6.1) ──
+        koGoodsLabel: '인생스포 굿즈',
+        koGoodsTitle: '내 기운 채우는 부적 굿즈',
+        koGoodsDesc: '황금 등불·노리개 부적 폰케이스, 아크릴 키링, 포스터',
+        koGoodsBtn: '마플샵 구경하기',
         koTstOn: '적용',
         koTstOff: '미적용',
         koTstUnknown: '시각 모름 — 년·월·일 세 기둥으로 계산',
@@ -774,6 +779,7 @@
     koDirect: {
       kakaoUrl: 'https://open.kakao.com/o/sIsos82i',
       applyUrl: 'https://guswjd9929-bit.github.io/-/',
+      goodsUrl: 'https://marpple.shop/kr/insaengspo',
       products: [
         {
           id: 'taste',
