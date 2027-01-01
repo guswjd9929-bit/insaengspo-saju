@@ -121,6 +121,18 @@
         </span>
       </div>
 
+      <!-- Quick jump: Couple Compatibility (v1.7.0) -->
+      <div class="quick-nav">
+        <button class="quick-pill" id="homeCompatBtn" type="button">
+          <span class="quick-pill-icon" aria-hidden="true">💕</span>
+          <span class="quick-pill-text">
+            <b data-i18n="homeQuickCompat"></b>
+            <small data-i18n="homeQuickCompatSub"></small>
+          </span>
+          <span class="quick-pill-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+
       <!-- Custom Saju Art 3-Pack gallery (home) -->
       <div class="art-gallery-wrap" id="artGalleryHome" data-art-gallery data-art-context="home"></div>
     </section>
@@ -265,6 +277,42 @@
         <p class="today-pillar" id="todayPillar"></p>
         <p class="today-line" id="todayLine"></p>
       </div>
+
+      <!-- Couple Compatibility (v1.7.0) — free chemistry + locked full reading -->
+      <section class="card compat-card" id="compatSection" aria-labelledby="compatTitle">
+        <p class="eyebrow" data-i18n="compatEyebrow"></p>
+        <h2 class="card-title" id="compatTitle" data-i18n="compatTitle"></h2>
+        <p class="fine" data-i18n="compatSub"></p>
+        <div class="compat-me" id="compatMe"></div>
+        <form class="compat-form" id="compatForm" novalidate>
+          <div class="field" role="group" aria-labelledby="compatDateLabel">
+            <span class="field-label" id="compatDateLabel" data-i18n="compatPartnerLabel"></span>
+            <div class="date-selects">
+              <select id="compatYear" autocomplete="off"></select>
+              <select id="compatMonth" autocomplete="off"></select>
+              <select id="compatDay" autocomplete="off"></select>
+            </div>
+          </div>
+          <div class="field-row field-row-time">
+            <label class="field" for="compatTime" id="compatTimeField">
+              <span class="field-label" data-i18n="compatPartnerTime"></span>
+              <input type="time" id="compatTime">
+            </label>
+          </div>
+          <label class="check" for="compatTimeUnknown">
+            <input type="checkbox" id="compatTimeUnknown" checked>
+            <span class="check-mark" aria-hidden="true"></span>
+            <span class="check-text">
+              <span class="check-title" data-i18n="compatTimeUnknown"></span>
+              <small data-i18n="compatTimeUnknownHint"></small>
+            </span>
+          </label>
+          <p class="form-error" id="compatError" role="alert" aria-live="polite"></p>
+          <button class="btn btn-gold btn-block" type="submit" id="compatSubmitBtn"><span data-i18n="compatCta"></span></button>
+          <p class="fine center" data-i18n="compatPrivacy"></p>
+        </form>
+        <div class="compat-result hidden" id="compatResult" aria-live="polite"></div>
+      </section>
 
       <!-- Share card -->
       <div class="card share-section">
@@ -420,6 +468,7 @@
 <script src="./config.js"></script>
 <script src="./saju-engine.js"></script>
 <script src="./content-i18n.js"></script>
+<script src="./compat-engine.js"></script>
 <script src="./share-card.js"></script>
 <script src="./app.js"></script>
 </body>

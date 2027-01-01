@@ -10,6 +10,7 @@
   var C = window.INSAENGSPO_CONTENT;
   var E = window.SajuEngine;
   var ShareCard = window.ShareCard;
+  var COMPAT = window.CompatEngine;
 
   // Korean direct-sales track (KO mode only) — 카톡 1:1 직판
   var KO_DIRECT = C.koDirect || {};
@@ -35,6 +36,8 @@
   }
 
   var LAST_INPUT_KEY = 'insaengspo_last_input';
+  var COMPAT_PARTNER_KEY = 'insaengspo_compat_partner';
+  var COMPAT_UNLOCKED_KEY = 'insaengspo_compat_unlocked';
 
   var state = {
     lang: detectInitialLang(),
@@ -43,7 +46,12 @@
     unlockWelcome: false,
     chart: null,
     input: null,
-    koPick: 'full' // selected product in the KO direct-sales shop
+    koPick: 'full', // selected product in the KO direct-sales shop
+    compat: null,          // computed CompatEngine result (language-neutral)
+    compatPartner: null,   // partner birth input (with derived city fields)
+    compatUnlocked: LS.get(COMPAT_UNLOCKED_KEY, '0') === '1',
+    compatWelcome: false,
+    keyTarget: '2027'      // '2027' | 'compat' — which lock the key modal is for
   };
 
   var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -149,11 +157,15 @@
     if (artTotal) artTotal.textContent = state.lang === 'ko' ? '+5,000원' : '+$4.99';
     buildCitySelect();
     buildDateSelects();
+    buildCompatDateSelects();
+    updateCompatTimeRow();
     buildProducts();
     buildArtGalleries();
     updateDstRow();
     updateShareButton();
+    updateKeyModalTexts();
     if (state.chart) renderResult();
+    else updateCompatMe();
   }
 
   function setLang(lang) {
@@ -465,6 +477,7 @@
     renderElements();
     render2027();
     renderToday();
+    renderCompat();
     renderShare();
     updateArtUI();
     updateKoShopPick();
@@ -1214,6 +1227,10 @@
       lines.push('· 생년월일시: (사주를 본 뒤 자동으로 담겨요)');
     }
     if (p.id === 'art') lines.push('· 사주 아트 3종: ' + koArtChoiceText());
+    if (p.id === 'compat' && state.compat && state.compatPartner) {
+      lines.push('· 상대: ' + koBirthLine(state.compatPartner, E.calc(state.compatPartner)));
+      lines.push('· 일간 케미: ' + state.compat.a.title.ko + ' × ' + state.compat.b.title.ko + ' — ' + state.compat.score + '% · ' + state.compat.keyword.ko);
+    }
     lines.push('— 이 내용으로 신청할게요.');
     return lines.join('\n');
   }
@@ -1309,6 +1326,343 @@
   }
 
   // ─────────────────────────────────────────────────────────────
+  //  Couple Compatibility (v1.7.0) — free chemistry + locked full report
+  // ─────────────────────────────────────────────────────────────
+  function compatPick(o) {
+    if (o === null || o === undefined) return '';
+    if (typeof o === 'string') return o;
+    return o[state.lang] !== undefined ? o[state.lang] : (o.en || o.ko || '');
+  }
+
+  function buildCompatDateSelects(keep) {
+    var ySel = $('#compatYear'), mSel = $('#compatMonth'), dSel = $('#compatDay');
+    if (!ySel || !mSel || !dSel) return;
+    var cur = keep || { y: ySel.value, m: mSel.value, d: dSel.value };
+    var top = new Date().getFullYear();
+    if (cur.y) top = Math.max(top, Number(cur.y));
+    top = Math.min(top, MAX_BIRTH_YEAR);
+    var yHtml = '<option value="">' + esc(t('yearLabel')) + '</option>';
+    for (var y = top; y >= MIN_BIRTH_YEAR; y--) {
+      yHtml += '<option value="' + y + '">' + (state.lang === 'ko' ? y + '년' : String(y)) + '</option>';
+    }
+    ySel.innerHTML = yHtml;
+    ySel.value = (cur.y && Number(cur.y) >= MIN_BIRTH_YEAR && Number(cur.y) <= top) ? String(Number(cur.y)) : '';
+    var mHtml = '<option value="">' + esc(t('monthLabel')) + '</option>';
+    for (var m = 1; m <= 12; m++) {
+      var ml = state.lang === 'ko' ? m + '월' : MONTHS_EN[m - 1] + ' (' + m + ')';
+      mHtml += '<option value="' + pad2(m) + '">' + ml + '</option>';
+    }
+    mSel.innerHTML = mHtml;
+    mSel.value = (cur.m && Number(cur.m) >= 1 && Number(cur.m) <= 12) ? pad2(Number(cur.m)) : '';
+    ySel.setAttribute('aria-label', t('compatPartnerLabel') + ' ' + t('yearLabel'));
+    mSel.setAttribute('aria-label', t('compatPartnerLabel') + ' ' + t('monthLabel'));
+    dSel.setAttribute('aria-label', t('compatPartnerLabel') + ' ' + t('dayLabel'));
+    refreshCompatDaySelect(cur.d);
+  }
+
+  function refreshCompatDaySelect(desiredDay) {
+    var ySel = $('#compatYear'), mSel = $('#compatMonth'), dSel = $('#compatDay');
+    if (!dSel) return;
+    var y = Number((ySel && ySel.value) || 0);
+    var m = Number((mSel && mSel.value) || 0);
+    var maxD = daysInMonth(y, m);
+    var want = desiredDay !== undefined && desiredDay !== null ? Number(desiredDay || 0) : Number(dSel.value || 0);
+    if (want > maxD) want = maxD;
+    var dHtml = '<option value="">' + esc(t('dayLabel')) + '</option>';
+    for (var d = 1; d <= maxD; d++) {
+      dHtml += '<option value="' + pad2(d) + '">' + (state.lang === 'ko' ? d + '일' : String(d)) + '</option>';
+    }
+    dSel.innerHTML = dHtml;
+    dSel.value = want ? pad2(want) : '';
+    ['#compatYear', '#compatMonth', '#compatDay'].forEach(function (sel) {
+      var el = $(sel); if (el) el.classList.toggle('is-placeholder', !el.value);
+    });
+  }
+
+  function updateCompatTimeRow() {
+    var unknown = $('#compatTimeUnknown') ? $('#compatTimeUnknown').checked : true;
+    var ti = $('#compatTime');
+    if (ti) ti.disabled = unknown;
+    var tf = $('#compatTimeField');
+    if (tf) tf.style.opacity = unknown ? '0.45' : '1';
+  }
+
+  function updateCompatMe() {
+    var host = $('#compatMe');
+    if (!host) return;
+    if (!state.chart || !state.input) {
+      host.innerHTML = '<p class="compat-me-empty">' + esc(t('compatMeNone')) + '</p>';
+      return;
+    }
+    var dm = state.chart.dayMaster;
+    var s = C.stems[dm];
+    var elKey = E.STEM_ELEM[dm];
+    var inp = state.input;
+    var birth = inp.y + '.' + pad2(inp.m) + '.' + pad2(inp.d);
+    host.innerHTML = '<div class="compat-me-row" style="--el-color:' + elemColor(elKey) + '">' +
+      '<span class="compat-me-chip">' + esc(t('compatMeLabel')) + '</span>' +
+      '<span class="compat-me-name">' + esc(s.title[state.lang] + ' · ' + s.name[state.lang]) + '</span>' +
+      '<span class="compat-me-date">' + esc(birth) + '</span>' +
+      '</div>';
+  }
+
+  function readCompatForm() {
+    var y = Number(($('#compatYear') || {}).value || 0);
+    var m = Number(($('#compatMonth') || {}).value || 0);
+    var d = Number(($('#compatDay') || {}).value || 0);
+    if (!y || !m || !d) return { error: t('compatErrDate') };
+    if (y < MIN_BIRTH_YEAR || y > MAX_BIRTH_YEAR) return { error: t('compatErrRange') };
+    if (d > daysInMonth(y, m)) return { error: t('compatErrDate') };
+    var unknown = $('#compatTimeUnknown').checked;
+    var timeVal = $('#compatTime').value;
+    var h = 12, min = 0;
+    if (!unknown) {
+      if (!timeVal) return { error: t('compatErrTime') };
+      var tp = timeVal.split(':').map(Number);
+      h = tp[0]; min = tp[1];
+      if (isNaN(h) || isNaN(min)) return { error: t('compatErrTime') };
+    }
+    var own = state.input || { cityId: 'seoul', useTST: true };
+    var city = cityById(own.cityId || 'seoul');
+    var useTST = (own.useTST !== false) && city.lon !== null && city.lon !== undefined;
+    return {
+      input: {
+        y: y, m: m, d: d, h: h, min: min, unknownTime: unknown,
+        cityId: city.id, utcOffsetMin: city.utc, longitude: city.lon,
+        useTST: useTST, dst: false
+      }
+    };
+  }
+
+  function saveCompatPartner(inp) {
+    if (!inp) return;
+    LS.set(COMPAT_PARTNER_KEY, JSON.stringify({
+      y: inp.y, m: inp.m, d: inp.d,
+      h: inp.unknownTime ? 12 : inp.h,
+      min: inp.unknownTime ? 0 : inp.min,
+      unknownTime: !!inp.unknownTime
+    }));
+  }
+
+  function loadCompatPartner() {
+    var raw = LS.get(COMPAT_PARTNER_KEY, '');
+    if (!raw) return null;
+    try {
+      var p = JSON.parse(raw);
+      var y = Number(p.y), m = Number(p.m), d = Number(p.d);
+      if (!y || !m || !d || y < MIN_BIRTH_YEAR || y > MAX_BIRTH_YEAR) return null;
+      if (m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m)) return null;
+      var unknown = !!p.unknownTime;
+      var h = unknown ? 12 : Number(p.h);
+      var min = unknown ? 0 : Number(p.min);
+      if (!unknown && (isNaN(h) || isNaN(min) || h < 0 || h > 23 || min < 0 || min > 59)) return null;
+      var own = state.input || { cityId: 'seoul', useTST: true };
+      var city = cityById(own.cityId || 'seoul');
+      return {
+        y: y, m: m, d: d, h: h, min: min, unknownTime: unknown,
+        cityId: city.id, utcOffsetMin: city.utc, longitude: city.lon,
+        useTST: own.useTST !== false && city.lon !== null && city.lon !== undefined,
+        dst: false
+      };
+    } catch (e) { return null; }
+  }
+
+  function fillCompatForm(inp) {
+    buildCompatDateSelects({ y: String(inp.y), m: pad2(inp.m), d: pad2(inp.d) });
+    var cu = $('#compatTimeUnknown');
+    if (cu) cu.checked = !!inp.unknownTime;
+    var ct = $('#compatTime');
+    if (ct && !inp.unknownTime) ct.value = pad2(inp.h) + ':' + pad2(inp.min);
+    updateCompatTimeRow();
+  }
+
+  function setCompatPartner(inp) {
+    state.compatPartner = inp;
+    state.compat = COMPAT.compute(state.chart, E.calc(inp));
+  }
+
+  function onCompatSubmit(e) {
+    e.preventDefault();
+    var errEl = $('#compatError');
+    if (!state.chart) { errEl.textContent = t('compatErrOwn'); return; }
+    var res = readCompatForm();
+    if (res.error) { errEl.textContent = res.error; return; }
+    errEl.textContent = '';
+    setCompatPartner(res.input);
+    saveCompatPartner(res.input);
+    renderCompatResult();
+    var target = $('#compatResult');
+    if (target && target.scrollIntoView) { try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { } }
+  }
+
+  function renderCompat() {
+    updateCompatMe();
+    if (state.chart && state.compatPartner) {
+      state.compat = COMPAT.compute(state.chart, E.calc(state.compatPartner));
+      renderCompatResult();
+    }
+  }
+
+  function restoreCompat() {
+    if (!state.chart) return false;
+    var p = loadCompatPartner();
+    if (!p) return false;
+    fillCompatForm(p);
+    setCompatPartner(p);
+    renderCompatResult();
+    return true;
+  }
+
+  function compatPersonChip(p) {
+    var color = elemColor(p.element);
+    return '<span class="compat-person" style="--el-color:' + color + '">' +
+      '<span class="compat-person-hanja" aria-hidden="true">' + esc(p.stemHanja || '') + '</span>' +
+      '<span class="compat-person-body"><b>' + esc(compatPick(p.title)) + '</b><small>' + esc(compatPick(p.nick) + ' · ' + compatPick(p.elementName)) + '</small></span>' +
+      '</span>';
+  }
+
+  function compatLockedHTML(r) {
+    var preview = r.report.map(function (sec) {
+      return '<li class="compat-lock-row">' +
+        '<span class="compat-lock-no">' + esc(sec.no) + '</span>' +
+        '<span class="compat-lock-title">' + esc(compatPick(sec.title)) + '</span>' +
+        '<span class="compat-lock-line" aria-hidden="true"></span>' +
+        '</li>';
+    }).join('');
+
+    var html = '<div class="compat-locked" id="compatLocked">' +
+      '<div class="compat-locked-head"><span class="compat-locked-badge" aria-hidden="true">🔒</span><h3>' + esc(t('compatLockedTitle')) + '</h3></div>' +
+      '<p class="compat-locked-desc">' + esc(t('compatLockedDesc')) + '</p>' +
+      '<ul class="compat-lock-list" aria-label="' + esc(t('compatLockedTitle')) + '">' + preview + '</ul>';
+
+    if (state.lang === 'ko') {
+      html += '<div class="compat-ko-buy">' +
+        '<div class="compat-ko-price"><span class="compat-ko-price-label">' + esc(t('compatKoProduct')) + '</span><b>' + esc(t('compatKoPrice')) + '</b></div>' +
+        '<button class="btn btn-gold btn-block" type="button" id="compatKoApplyBtn">' + esc(t('compatKoApplyBtn')) + '</button>' +
+        '<button class="btn btn-ghost btn-block" type="button" id="compatKoCopyBtn">' + esc(t('compatKoCopyBtn')) + '</button>' +
+        '<a class="btn btn-ghost btn-block ko-kakao" id="compatKoKakaoBtn" href="' + esc(KO_KAKAO_URL) + '" target="_blank" rel="noopener">' + esc(t('compatKoKakaoBtn')) + '</a>' +
+        '<ul class="ko-notes">' +
+          '<li>' + esc(t('compatKoNoteFee')) + '</li>' +
+          '<li>' + esc(t('compatKoNoteAi')) + '</li>' +
+        '</ul>' +
+        '<button class="link-btn center compat-key-link" type="button" id="compatHaveKeyBtn">' + esc(t('compatHaveKey')) + '</button>' +
+        '</div>';
+    } else {
+      html += '<div class="compat-en-buy">' +
+        '<button class="btn btn-gold btn-block" type="button" id="compatGumroadBtn">' + esc(t('compatUnlockBtn')) + '</button>' +
+        '<p class="fine center">' + esc(t('compatUnlockNote')) + '</p>' +
+        '<button class="link-btn center compat-key-link" type="button" id="compatHaveKeyBtn">' + esc(t('compatHaveKey')) + '</button>' +
+        '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function compatUnlockedHTML(r) {
+    var html = '<div class="compat-report" id="compatReport">' +
+      '<div class="unlocked-head"><span class="chip chip-unlocked">' + esc(t('unlocked')) + '</span></div>';
+    if (state.compatWelcome) {
+      html += '<div class="unlock-welcome"><span class="unlock-welcome-icon" aria-hidden="true">✓</span><span>' + esc(t('compatWelcome')) + '</span></div>';
+    }
+    r.report.forEach(function (sec) {
+      html += '<section class="compat-sec"><div class="compat-sec-head"><span class="compat-sec-no">' + esc(sec.no) + '</span><h4>' + esc(compatPick(sec.title)) + '</h4></div>';
+      sec.blocks.forEach(function (b) {
+        if (b.h) html += '<h5 class="compat-sec-sub">' + esc(compatPick(b.h)) + '</h5>';
+        if (b.p) html += '<p class="compat-sec-p">' + esc(compatPick(b.p)) + '</p>';
+        if (b.list) html += '<ul class="compat-sec-list">' + b.list.map(function (x) { return '<li>' + esc(compatPick(x)) + '</li>'; }).join('') + '</ul>';
+      });
+      html += '</section>';
+    });
+    html += '<p class="fine compat-disclaimer">' + esc(t('compatDisclaimer')) + '</p>';
+    html += '</div>';
+    return html;
+  }
+
+  function renderCompatResult() {
+    var host = $('#compatResult');
+    if (!host || !state.compat) return;
+    var r = state.compat;
+    host.classList.remove('hidden');
+    var html = '<div class="compat-hero">' +
+      '<div class="compat-score-ring" style="--score:' + r.score + '">' +
+        '<span class="compat-score-num">' + r.score + '<small>%</small></span>' +
+        '<span class="compat-score-label">' + esc(t('compatScoreLabel')) + '</span>' +
+      '</div>' +
+      '<div class="compat-hero-text">' +
+        '<span class="compat-band">' + esc(compatPick(r.band)) + '</span>' +
+        '<h3 class="compat-keyword">' + esc(compatPick(r.keyword)) + '</h3>' +
+        '<p class="compat-tagline">' + esc(compatPick(r.tagline)) + '</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="compat-duo">' + compatPersonChip(r.a) + '<span class="compat-heart" aria-hidden="true">💕</span>' + compatPersonChip(r.b) + '</div>' +
+      '<p class="compat-summary">' + esc(compatPick(r.summary)) + '</p>' +
+      '<div class="compat-highlight">' +
+        '<span class="compat-highlight-tag">' + esc(compatPick(r.highlight.tag)) + '</span>' +
+        '<p>' + esc(compatPick(r.highlight.text)) + '</p>' +
+      '</div>' +
+      '<div class="compat-actions">' +
+        '<button class="btn btn-ghost btn-block" type="button" id="compatShareBtn">' + esc(t('compatShareBtn')) + '</button>' +
+      '</div>';
+
+    if (state.compatUnlocked) html += compatUnlockedHTML(r);
+    else html += compatLockedHTML(r);
+
+    host.innerHTML = html;
+  }
+
+  function compatShareUrl() {
+    var base = (CFG.siteUrl || '').replace(/\/+$/, '');
+    if (base) return base + '/';
+    return location.href.split('#')[0].split('?')[0];
+  }
+
+  function copyCompatShare() {
+    if (!state.compat) return;
+    var text = COMPAT.shareText(state.compat, state.lang, compatShareUrl());
+    copyPlainText(text, function () { showToast(t('compatShareToast')); });
+  }
+
+  function koBirthLine(inp, ch) {
+    var city = cityById(inp.cityId || 'seoul');
+    var birth = inp.y + '년 ' + inp.m + '월 ' + inp.d + '일' + (inp.unknownTime ? ' (시각 모름)' : ' ' + pad2(inp.h) + ':' + pad2(inp.min));
+    var s = C.stems[ch.dayMaster];
+    var tst = (!inp.unknownTime && ch.resolved && ch.resolved.tstApplied) ? ' (진태양시 보정 ' + ch.resolved.effectiveTime + ')' : '';
+    return birth + ' · ' + L(city.name) + ' · 일간 ' + s.title.ko + '(' + s.name.ko + ')' + tst;
+  }
+
+  function buildCompatKoText() {
+    var r = state.compat;
+    if (!r || !state.input || !state.compatPartner) return '';
+    var chB = E.calc(state.compatPartner);
+    var lines = ['[인생스포 커플 궁합 신청 문의]'];
+    lines.push('· 상품: 커플 궁합 리포트 — 14,900원');
+    lines.push('· 본인: ' + koBirthLine(state.input, state.chart));
+    lines.push('· 상대: ' + koBirthLine(state.compatPartner, chB));
+    lines.push('· 일간 케미: ' + r.a.title.ko + ' × ' + r.b.title.ko + ' — ' + r.score + '% · ' + r.keyword.ko);
+    lines.push('· 일지: ' + r.a.branchHanja + '(' + r.a.animal.ko + ') × ' + r.b.branchHanja + '(' + r.b.animal.ko + ')');
+    lines.push('— 이 내용으로 신청할게요.');
+    return lines.join('\n');
+  }
+
+  function copyCompatKoInfo() {
+    var text = buildCompatKoText();
+    if (!text) return;
+    copyPlainText(text, function () { showToast(t('compatKoCopiedToast')); });
+  }
+
+  function applyCompatKo() {
+    var text = buildCompatKoText();
+    if (!text) return;
+    copyPlainText(text, function () { showToast(t('compatKoAppliedToast')); });
+    window.open(KO_KAKAO_URL, '_blank', 'noopener');
+  }
+
+  function openCompatGumroad() {
+    var url = CFG.gumroad && CFG.gumroad.compat;
+    if (url) window.open(url, '_blank', 'noopener');
+  }
+
+  // ─────────────────────────────────────────────────────────────
   //  Modals & license key
   // ─────────────────────────────────────────────────────────────
   function openModal(id) {
@@ -1351,6 +1705,54 @@
     showToast(opts.auto ? t('autoKeyOkToast') : t('modalKeyOk'));
   }
 
+  function unlockCompat(opts) {
+    opts = opts || {};
+    state.compatUnlocked = true;
+    state.compatWelcome = true;
+    LS.set(COMPAT_UNLOCKED_KEY, '1');
+    closeModal('keyModal');
+    if (state.compat) renderCompatResult();
+    showToast(opts.auto ? t('compatAutoKeyOkToast') : t('compatKeyOkToast'));
+  }
+
+  // Route a verified key by the product tier the Worker reports.
+  function applyVerifiedTier(tier, opts) {
+    opts = opts || {};
+    if (tier === 'compat') {
+      unlockCompat(opts);
+      return true;
+    }
+    // A 2027 forecast/bundle (or demo) key entered in the compatibility box:
+    // unlock the 2027 guide too, but keep the modal open with a hint.
+    if (opts.fromManual && state.keyTarget === 'compat' && tier !== 'demo') {
+      state.unlocked = true;
+      state.unlockWelcome = true;
+      LS.set('insaengspo_unlocked', '1');
+      if (state.chart) render2027();
+      setKeyMsg(t('modalKeyErrWrongProduct'), 'hint');
+      return false;
+    }
+    unlockSuccess(opts);
+    return true;
+  }
+
+  function updateKeyModalTexts() {
+    var isCompat = state.keyTarget === 'compat';
+    var titleEl = $('#keyModalTitle');
+    if (titleEl) titleEl.textContent = t(isCompat ? 'modalCompatTitle' : 'modalKeyTitle');
+    var steps = $$('#keyModal .key-steps li');
+    if (steps.length >= 2) {
+      steps[0].textContent = t(isCompat ? 'modalCompatStep1' : 'modalKeyStep1');
+      steps[1].textContent = t(isCompat ? 'modalCompatStep2' : 'modalKeyStep2');
+    }
+  }
+
+  function openKeyModal(target) {
+    state.keyTarget = target === 'compat' ? 'compat' : '2027';
+    updateKeyModalTexts();
+    openModal('keyModal');
+  }
+
   // Shared Cloudflare Worker verification. Resolves to
   // { ok: true, tier } or { ok: false, reason: 'invalid' | 'refunded' | 'network' }
   async function verifyKeyWithWorker(key) {
@@ -1390,7 +1792,7 @@
     var res = await verifyKeyWithWorker(key);
     btn.disabled = false;
     if (res.ok) {
-      unlockSuccess({ auto: false, tier: res.tier });
+      applyVerifiedTier(res.tier, { auto: false, fromManual: true, tier: res.tier });
     } else if (res.reason === 'refunded') {
       setKeyMsg(t('modalKeyErrRefunded'));
     } else if (res.reason === 'network') {
@@ -1431,7 +1833,8 @@
   // ?key=... / #key=... — grabbed once at load and stripped from the address
   // bar before anything else, so the key never lingers in shares or captures.
   // ?unlock=1 (used by the Gumroad receipt link) auto-opens the key box.
-  var URL_FLAGS = { autoUnlock: false };
+  // ?unlock=compat opens the key box for the Couple Compatibility report.
+  var URL_FLAGS = { autoUnlock: false, autoUnlockTarget: '2027' };
   function captureUrlKey() {
     var key = '';
     try {
@@ -1445,6 +1848,7 @@
         }
         if (sp.has('unlock')) {
           URL_FLAGS.autoUnlock = true;
+          URL_FLAGS.autoUnlockTarget = (sp.get('unlock') === 'compat') ? 'compat' : '2027';
           sp.delete('unlock');
           touched = true;
         }
@@ -1475,9 +1879,12 @@
   async function autoVerifyUrlKey(key) {
     var res = await verifyKeyWithWorker(key);
     if (res.ok) {
-      unlockSuccess({ auto: true, tier: res.tier });
+      if (res.tier === 'compat') unlockCompat({ auto: true });
+      else unlockSuccess({ auto: true, tier: res.tier });
       return;
     }
+    state.keyTarget = URL_FLAGS.autoUnlockTarget === 'compat' ? 'compat' : '2027';
+    updateKeyModalTexts();
     openModal('keyModal');
     var inp = $('#licenseInput');
     if (inp) inp.value = key;
@@ -1517,10 +1924,46 @@
 
     $('#unlockBtn').addEventListener('click', function () {
       if (state.lang === 'ko') { koApply('full'); return; }
-      openModal('keyModal');
+      openKeyModal('2027');
     });
-    $('#haveKeyBtn').addEventListener('click', function () { openModal('keyModal'); });
-    $('#shopKeyBtn').addEventListener('click', function () { openModal('keyModal'); });
+    $('#haveKeyBtn').addEventListener('click', function () { openKeyModal('2027'); });
+    $('#shopKeyBtn').addEventListener('click', function () { openKeyModal('2027'); });
+
+    // Couple Compatibility (v1.7.0)
+    var homeCompat = $('#homeCompatBtn');
+    if (homeCompat) homeCompat.addEventListener('click', function () {
+      if (state.chart) {
+        showResult();
+        setTimeout(function () {
+          var el = document.getElementById('compatSection');
+          if (el && el.scrollIntoView) { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { } }
+        }, 80);
+      } else {
+        showToast(t('homeQuickHint'));
+        var bf = $('#birthForm');
+        if (bf && bf.scrollIntoView) { try { bf.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { } }
+      }
+    });
+    var cForm = $('#compatForm');
+    if (cForm) cForm.addEventListener('submit', onCompatSubmit);
+    var cY = $('#compatYear'), cM = $('#compatMonth'), cD = $('#compatDay');
+    if (cY) cY.addEventListener('change', function () { refreshCompatDaySelect(); });
+    if (cM) cM.addEventListener('change', function () { refreshCompatDaySelect(); });
+    if (cD) cD.addEventListener('change', function () {
+      ['#compatYear', '#compatMonth', '#compatDay'].forEach(function (sel) {
+        var el = $(sel); if (el) el.classList.toggle('is-placeholder', !el.value);
+      });
+    });
+    var cU = $('#compatTimeUnknown');
+    if (cU) cU.addEventListener('change', updateCompatTimeRow);
+    document.addEventListener('click', function (e) {
+      if (!e.target || !e.target.closest) return;
+      if (e.target.closest('#compatShareBtn')) { copyCompatShare(); return; }
+      if (e.target.closest('#compatKoCopyBtn')) { copyCompatKoInfo(); return; }
+      if (e.target.closest('#compatKoApplyBtn')) { applyCompatKo(); return; }
+      if (e.target.closest('#compatHaveKeyBtn')) { openKeyModal('compat'); return; }
+      if (e.target.closest('#compatGumroadBtn')) { openCompatGumroad(); return; }
+    });
     $('#verifyBtn').addEventListener('click', verifyLicense);
     $('#pasteKeyBtn').addEventListener('click', pasteLicenseKey);
     $('#licenseInput').addEventListener('keydown', function (e) {
@@ -1609,9 +2052,15 @@
       // Show home view by default
       $('#viewResult').classList.add('hidden');
       $('#viewHome').classList.remove('hidden');
+    } else {
+      // returning visitor with a saved partner birthday → re-render the pair
+      restoreCompat();
     }
     if (urlKey) autoVerifyUrlKey(urlKey);
-    else if (URL_FLAGS.autoUnlock && !state.unlocked) openModal('keyModal');
+    else if (URL_FLAGS.autoUnlock) {
+      var tgt = URL_FLAGS.autoUnlockTarget === 'compat' ? 'compat' : '2027';
+      if (tgt === 'compat' ? !state.compatUnlocked : !state.unlocked) openKeyModal(tgt);
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
