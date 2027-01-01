@@ -114,6 +114,39 @@
     return state.showHanja ? tg.en + ' (' + tg.hanja + ')' : tg.en;
   }
 
+  // ── Gender (v1.8.0) — '' | 'female' | 'male' ──
+  function normGender(g) { return (g === 'female' || g === 'male') ? g : ''; }
+  function genderLabel(g, lang) {
+    var lg = lang || state.lang;
+    g = normGender(g);
+    if (g === 'female') return lg === 'ko' ? '여성' : 'Female';
+    if (g === 'male') return lg === 'ko' ? '남성' : 'Male';
+    return lg === 'ko' ? '미선택' : 'Not specified';
+  }
+  function setChipsGender(host, g) {
+    if (!host) return;
+    g = normGender(g);
+    $$('.gender-chip', host).forEach(function (b) {
+      var on = normGender(b.getAttribute('data-gender')) === g;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+  }
+  function getChipsGender(host) {
+    if (!host) return '';
+    var on = $('.gender-chip[aria-checked="true"]', host) || $('.gender-chip.is-active', host);
+    return on ? normGender(on.getAttribute('data-gender')) : '';
+  }
+  function genderChipsHTML(g) {
+    g = normGender(g);
+    var opts = [['female', 'genderFemale'], ['male', 'genderMale'], ['', 'genderNone']];
+    return opts.map(function (o) {
+      var on = o[0] === g;
+      return '<button type="button" class="gender-chip' + (on ? ' is-active' : '') + '" data-gender="' + o[0] + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '">' + esc(t(o[1])) + '</button>';
+    }).join('');
+  }
+
   var toastTimer = null;
   function showToast(msg) {
     var el = $('#toast');
@@ -320,7 +353,8 @@
       input: {
         y: y, m: m, d: d, h: h, min: min, unknownTime: unknown,
         cityId: city.id, utcOffsetMin: city.utc, longitude: city.lon,
-        useTST: useTST, dst: dst
+        useTST: useTST, dst: dst,
+        gender: getChipsGender($('#genderChips'))
       }
     };
   }
@@ -337,6 +371,7 @@
     if (!inp.unknownTime) $('#birthTime').value = pad2(inp.h) + ':' + pad2(inp.min);
     $('#tstCheck').checked = !!inp.useTST;
     $('#dstCheck').checked = !!inp.dst;
+    setChipsGender($('#genderChips'), inp.gender);
     updateDstRow();
   }
 
@@ -366,6 +401,44 @@
     window.scrollTo(0, 0);
   }
 
+  // v1.8.0 — jump back to the prefilled form to enter someone else’s chart
+  function goToAnotherChart() {
+    showHome();
+    if (state.input) setChipsGender($('#genderChips'), state.input.gender);
+    var form = $('#birthForm');
+    if (form) {
+      form.classList.remove('is-flash');
+      void form.offsetWidth;
+      form.classList.add('is-flash');
+    }
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+  }
+
+  // Clear only the visible form fields (date · time · gender), never localStorage
+  function clearBirthForm() {
+    buildDateSelects({ y: '', m: '', d: '' });
+    $('#birthTime').value = '';
+    $('#timeUnknown').checked = false;
+    setChipsGender($('#genderChips'), '');
+    var errEl = $('#formError');
+    if (errEl) errEl.textContent = '';
+    syncBirthDate();
+    updateDstRow();
+    try { $('#birthYear').focus(); } catch (e) { /* ignore */ }
+  }
+
+  // Own gender changed inside the compatibility card — recalculate the chart
+  function setOwnGender(g) {
+    if (!state.input) return;
+    g = normGender(g);
+    state.input.gender = g;
+    state.chart = E.calc(state.input);
+    setChipsGender($('#genderChips'), g);
+    saveLastInput(state.input);
+    saveHash();
+    renderResult();
+  }
+
   // ─────────────────────────────────────────────────────────────
   //  URL hash (birth data stays in the URL fragment — never sent to a server)
   // ─────────────────────────────────────────────────────────────
@@ -384,7 +457,8 @@
     var payload = {
       d: i.y + '-' + pad2(i.m) + '-' + pad2(i.d),
       t: i.unknownTime ? '' : pad2(i.h) + pad2(i.min),
-      c: i.cityId, s: i.useTST ? 1 : 0, x: i.dst ? 1 : 0
+      c: i.cityId, s: i.useTST ? 1 : 0, x: i.dst ? 1 : 0,
+      g: i.gender === 'female' ? 'f' : (i.gender === 'male' ? 'm' : '')
     };
     try { history.replaceState(null, '', '#/r/' + b64urlEncode(JSON.stringify(payload))); } catch (e) { /* ignore */ }
   }
@@ -402,7 +476,8 @@
         cityId: p.c || 'seoul',
         utcOffsetMin: cityById(p.c || 'seoul').utc,
         longitude: cityById(p.c || 'seoul').lon,
-        useTST: !!p.s, dst: !!p.x
+        useTST: !!p.s, dst: !!p.x,
+        gender: p.g === 'f' ? 'female' : (p.g === 'm' ? 'male' : '')
       };
       fillFormFromInput(inverse);
       state.input = inverse;
@@ -426,7 +501,8 @@
       unknownTime: !!inp.unknownTime,
       cityId: inp.cityId || 'seoul',
       useTST: !!inp.useTST,
-      dst: !!inp.dst
+      dst: !!inp.dst,
+      gender: normGender(inp.gender)
     };
     LS.set(LAST_INPUT_KEY, JSON.stringify(slim));
   }
@@ -448,7 +524,8 @@
         y: y, m: m, d: d, h: h, min: min, unknownTime: unknown,
         cityId: city.id, utcOffsetMin: city.utc, longitude: city.lon,
         useTST: p.useTST !== false && city.lon !== null && city.lon !== undefined,
-        dst: !!p.dst && !!city.dst
+        dst: !!p.dst && !!city.dst,
+        gender: normGender(p.gender)
       };
     } catch (e) { return null; }
   }
@@ -476,6 +553,7 @@
     renderDayMaster();
     renderElements();
     render2027();
+    renderDaewoon();
     renderToday();
     renderCompat();
     renderShare();
@@ -710,6 +788,55 @@
         '<span class="mode-tag mode-' + mode + '">' + esc(L(C.modes2027[mode])) + '</span>' +
         '</li>';
     }).join('');
+  }
+
+  function renderDaewoon() {
+    var dw = state.chart && state.chart.daewoon;
+    var card = $('#daewoonCard');
+    if (!dw || !card || !state.input) return;
+    var isKo = state.lang === 'ko';
+    var dirEl = $('#dwDir');
+    var forward = dw.direction === 'forward';
+    dirEl.textContent = forward ? (isKo ? '순행 →' : 'Forward →') : (isKo ? '역행 ←' : 'Backward ←');
+    dirEl.setAttribute('data-direction', dw.direction);
+    dirEl.classList.toggle('is-backward', !forward);
+    card.setAttribute('data-direction', dw.direction);
+
+    var startTxt = isKo
+      ? (dw.startAgeYears + '세' + (dw.startAgeMonths ? ' ' + dw.startAgeMonths + '개월' : '') + '부터 · ' + dw.cycles[0].startYear + '년 시작')
+      : ('from age ' + dw.startAgeYears + (dw.startAgeMonths ? 'y ' + dw.startAgeMonths + 'm' : '') + ' · starts ' + dw.cycles[0].startYear);
+    $('#dwStart').textContent = startTxt;
+
+    var note = $('#dwGenderNote');
+    if (!dw.genderSpecified) {
+      note.hidden = false;
+      note.textContent = t('dwGenderNote');
+    } else {
+      note.hidden = true;
+      note.textContent = '';
+    }
+
+    var ageNow = new Date().getFullYear() - state.input.y;
+    var curIdx = -1;
+    for (var i = 0; i < dw.cycles.length; i++) {
+      if (ageNow >= dw.cycles[i].startAge && ageNow <= dw.cycles[i].endAge) curIdx = i;
+    }
+    $('#dwStrip').innerHTML = dw.cycles.map(function (c, i) {
+      var glyph = state.showHanja
+        ? (E.STEMS[c.stemIdx] + E.BRANCHES[c.branchIdx])
+        : (isKo ? (C.stems[c.stemIdx].title.ko + '·' + C.branches[c.branchIdx].ko) : (E.STEM_PINYIN[c.stemIdx] + '·' + L(C.branches[c.branchIdx].animal)));
+      return '<div class="dw-chip' + (i === curIdx ? ' is-now' : '') + '" data-gz="' + E.STEMS[c.stemIdx] + E.BRANCHES[c.branchIdx] + '">' +
+        '<span class="dw-age">' + c.startAge + '–' + c.endAge + (isKo ? '세' : '') + '</span>' +
+        '<span class="dw-gz"' + (state.showHanja ? ' style="font-family:var(--font-hanja)"' : '') + '>' + esc(glyph) + '</span>' +
+        '<span class="dw-year">' + c.startYear + '</span>' +
+        (i === curIdx ? '<span class="dw-now-tag">' + esc(t('dwNow')) + '</span>' : '') +
+        '</div>';
+    }).join('');
+    var strip = $('#dwStrip');
+    var nowChip = strip.querySelector('.dw-chip.is-now');
+    if (nowChip && strip.scrollTo) {
+      try { strip.scrollTo({ left: Math.max(0, nowChip.offsetLeft - strip.offsetLeft - 12), behavior: 'auto' }); } catch (e) { /* ignore */ }
+    }
   }
 
   function renderToday() {
@@ -1201,6 +1328,7 @@
     var hasHour = !!ch.pillars.hour;
     return {
       birth: birth,
+      gender: genderLabel(inp.gender, 'ko'),
       place: L(city.name) + (inp.dst ? ' · 서머타임 보정' : ''),
       tst: tst,
       dm: dmS.title.ko + ' (' + dmS.name.ko + ')',
@@ -1219,6 +1347,7 @@
     var b = koBirthSummary();
     if (b) {
       lines.push('· 생년월일시: ' + b.birth + ' (양력)');
+      lines.push('· 성별: ' + b.gender);
       lines.push('· 출생지: ' + b.place);
       lines.push('· 진태양시 보정: ' + b.tst);
       lines.push('· 일간: ' + b.dm);
@@ -1239,7 +1368,7 @@
     var html = '<span class="ko-preview-label">' + esc(t('koPreviewLabel')) + '</span>';
     var b = koBirthSummary();
     if (b) {
-      html += '<p>생년월일시 ' + esc(b.birth) + ' (양력) · ' + esc(b.place) + '</p>';
+      html += '<p>생년월일시 ' + esc(b.birth) + ' (양력) · ' + esc(b.gender) + ' · ' + esc(b.place) + '</p>';
       html += '<p>' + esc(state.input.unknownTime ? b.tst : ('진태양시 ' + b.tst)) + '</p>';
       html += '<p>일간 <b>' + esc(b.dm) + '</b> · 원국 ' + esc(b.gz) + '</p>';
     } else {
@@ -1403,6 +1532,10 @@
       '<span class="compat-me-chip">' + esc(t('compatMeLabel')) + '</span>' +
       '<span class="compat-me-name">' + esc(s.title[state.lang] + ' · ' + s.name[state.lang]) + '</span>' +
       '<span class="compat-me-date">' + esc(birth) + '</span>' +
+      '</div>' +
+      '<div class="compat-me-gender">' +
+        '<span class="field-label">' + esc(t('compatOwnGender')) + '</span>' +
+        '<div class="gender-chips gender-chips-sm" id="compatOwnGenderChips" role="radiogroup" aria-label="' + esc(t('compatOwnGender')) + '">' + genderChipsHTML(inp.gender) + '</div>' +
       '</div>';
   }
 
@@ -1429,7 +1562,8 @@
       input: {
         y: y, m: m, d: d, h: h, min: min, unknownTime: unknown,
         cityId: city.id, utcOffsetMin: city.utc, longitude: city.lon,
-        useTST: useTST, dst: false
+        useTST: useTST, dst: false,
+        gender: getChipsGender($('#compatGenderChips'))
       }
     };
   }
@@ -1440,7 +1574,8 @@
       y: inp.y, m: inp.m, d: inp.d,
       h: inp.unknownTime ? 12 : inp.h,
       min: inp.unknownTime ? 0 : inp.min,
-      unknownTime: !!inp.unknownTime
+      unknownTime: !!inp.unknownTime,
+      gender: normGender(inp.gender)
     }));
   }
 
@@ -1462,7 +1597,8 @@
         y: y, m: m, d: d, h: h, min: min, unknownTime: unknown,
         cityId: city.id, utcOffsetMin: city.utc, longitude: city.lon,
         useTST: own.useTST !== false && city.lon !== null && city.lon !== undefined,
-        dst: false
+        dst: false,
+        gender: normGender(p.gender)
       };
     } catch (e) { return null; }
   }
@@ -1473,6 +1609,7 @@
     if (cu) cu.checked = !!inp.unknownTime;
     var ct = $('#compatTime');
     if (ct && !inp.unknownTime) ct.value = pad2(inp.h) + ':' + pad2(inp.min);
+    setChipsGender($('#compatGenderChips'), inp.gender);
     updateCompatTimeRow();
   }
 
@@ -1627,7 +1764,7 @@
     var birth = inp.y + '년 ' + inp.m + '월 ' + inp.d + '일' + (inp.unknownTime ? ' (시각 모름)' : ' ' + pad2(inp.h) + ':' + pad2(inp.min));
     var s = C.stems[ch.dayMaster];
     var tst = (!inp.unknownTime && ch.resolved && ch.resolved.tstApplied) ? ' (진태양시 보정 ' + ch.resolved.effectiveTime + ')' : '';
-    return birth + ' · ' + L(city.name) + ' · 일간 ' + s.title.ko + '(' + s.name.ko + ')' + tst;
+    return birth + ' · ' + genderLabel(inp.gender, 'ko') + ' · ' + L(city.name) + ' · 일간 ' + s.title.ko + '(' + s.name.ko + ')' + tst;
   }
 
   function buildCompatKoText() {
@@ -1912,11 +2049,15 @@
       state.showHanja = this.checked;
       LS.set('insaengspo_hanja', state.showHanja ? '1' : '0');
       if (state.chart) {
-        renderPillars(); renderDayMaster(); render2027(); renderShare();
+        renderPillars(); renderDayMaster(); render2027(); renderDaewoon(); renderShare();
       }
     });
 
-    $('#editBtn').addEventListener('click', showHome);
+    $('#editBtn').addEventListener('click', goToAnotherChart);
+    var checkAnotherBtn = $('#checkAnotherBtn');
+    if (checkAnotherBtn) checkAnotherBtn.addEventListener('click', goToAnotherChart);
+    var clearFormBtn = $('#clearFormBtn');
+    if (clearFormBtn) clearFormBtn.addEventListener('click', clearBirthForm);
     $('#brandLink').addEventListener('click', function (e) {
       e.preventDefault();
       if (state.chart) showHome(); else window.scrollTo(0, 0);
@@ -1958,6 +2099,13 @@
     if (cU) cU.addEventListener('change', updateCompatTimeRow);
     document.addEventListener('click', function (e) {
       if (!e.target || !e.target.closest) return;
+      var gchip = e.target.closest('.gender-chip');
+      if (gchip) {
+        var gval = normGender(gchip.getAttribute('data-gender'));
+        if (gchip.closest('#genderChips')) { setChipsGender($('#genderChips'), gval); return; }
+        if (gchip.closest('#compatGenderChips')) { setChipsGender($('#compatGenderChips'), gval); return; }
+        if (gchip.closest('#compatOwnGenderChips')) { setOwnGender(gval); return; }
+      }
       if (e.target.closest('#compatShareBtn')) { copyCompatShare(); return; }
       if (e.target.closest('#compatKoCopyBtn')) { copyCompatKoInfo(); return; }
       if (e.target.closest('#compatKoApplyBtn')) { applyCompatKo(); return; }

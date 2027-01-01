@@ -51,7 +51,10 @@
       </div>
 
       <form id="birthForm" class="card form-card" novalidate>
-        <h2 class="card-title" data-i18n="formTitle"></h2>
+        <div class="form-head">
+          <h2 class="card-title" data-i18n="formTitle"></h2>
+          <button class="form-clear" id="clearFormBtn" type="button" data-i18n="clearForm"></button>
+        </div>
 
         <div class="field" role="group" aria-labelledby="dateLabel">
           <span class="field-label" id="dateLabel" data-i18n="labelDate"></span>
@@ -79,6 +82,17 @@
             <small data-i18n="timeUnknownHint"></small>
           </span>
         </label>
+
+        <!-- Gender (v1.8.0) — sets the direction of the 10-year luck cycles -->
+        <div class="field gender-field" role="radiogroup" aria-labelledby="genderLabel">
+          <span class="field-label" id="genderLabel" data-i18n="labelGender"></span>
+          <div class="gender-chips" id="genderChips">
+            <button type="button" class="gender-chip" data-gender="female" role="radio" aria-checked="false"><span data-i18n="genderFemale"></span></button>
+            <button type="button" class="gender-chip" data-gender="male" role="radio" aria-checked="false"><span data-i18n="genderMale"></span></button>
+            <button type="button" class="gender-chip is-active" data-gender="" role="radio" aria-checked="true"><span data-i18n="genderNone"></span></button>
+          </div>
+          <p class="gender-hint" data-i18n="genderHint"></p>
+        </div>
 
         <div class="divider-soft"></div>
 
@@ -147,6 +161,14 @@
         <button class="link-btn" id="editBtn" type="button">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span data-i18n="edit"></span>
+        </button>
+      </div>
+
+      <!-- Top action: enter another person’s chart (v1.8.0) -->
+      <div class="result-topbar">
+        <button class="btn btn-ghost btn-block check-another-btn" id="checkAnotherBtn" type="button">
+          <span class="check-another-icon" aria-hidden="true">🔄</span>
+          <span data-i18n="checkAnother"></span>
         </button>
       </div>
 
@@ -269,6 +291,21 @@
         </div>
       </div>
 
+      <!-- 10-year luck cycles (대운) — forward/backward by year yin-yang + gender -->
+      <div class="card daewoon-card" id="daewoonCard">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow" data-i18n="dwEyebrow"></p>
+            <h2 class="card-title" data-i18n="dwTitle"></h2>
+          </div>
+          <span class="dw-dir" id="dwDir"></span>
+        </div>
+        <p class="dw-start" id="dwStart"></p>
+        <p class="fine dw-gender-note" id="dwGenderNote" hidden></p>
+        <div class="dw-strip" id="dwStrip" tabindex="0"></div>
+        <p class="fine" data-i18n="dwNote"></p>
+      </div>
+
       <!-- Today -->
       <div class="card today-card">
         <p class="eyebrow" data-i18n="todayEyebrow"></p>
@@ -307,6 +344,14 @@
               <small data-i18n="compatTimeUnknownHint"></small>
             </span>
           </label>
+          <div class="field gender-field" role="radiogroup" aria-labelledby="compatGenderLabel">
+            <span class="field-label" id="compatGenderLabel" data-i18n="compatPartnerGender"></span>
+            <div class="gender-chips" id="compatGenderChips">
+              <button type="button" class="gender-chip" data-gender="female" role="radio" aria-checked="false"><span data-i18n="genderFemale"></span></button>
+              <button type="button" class="gender-chip" data-gender="male" role="radio" aria-checked="false"><span data-i18n="genderMale"></span></button>
+              <button type="button" class="gender-chip is-active" data-gender="" role="radio" aria-checked="true"><span data-i18n="genderNone"></span></button>
+            </div>
+          </div>
           <p class="form-error" id="compatError" role="alert" aria-live="polite"></p>
           <button class="btn btn-gold btn-block" type="submit" id="compatSubmitBtn"><span data-i18n="compatCta"></span></button>
           <p class="fine center" data-i18n="compatPrivacy"></p>

@@ -483,6 +483,68 @@ qiAccurate:function(w){
   }
 
   // ─────────────────────────────────────────────────────────────
+  //  10-year luck cycles (대운) — forward/backward by year yin-yang + gender
+  //  양년(甲丙戊庚壬) 남 · 음년(乙丁己辛癸) 여 = 순행(forward)
+  //  음년 남 · 양년 여 = 역행(backward)
+  //  Start age: days from birth to the next 절기 (forward) or the previous
+  //  절기 (backward); 3 days = 1 year, 1 day = 4 months.
+  // ─────────────────────────────────────────────────────────────
+  function gzIndexOf(stemIdx, branchIdx) {
+    for (var n = 0; n < 60; n++) {
+      if (n % 10 === stemIdx && n % 12 === branchIdx) return n;
+    }
+    return 0;
+  }
+  function normalizeGender(g) {
+    var s = String(g === undefined || g === null ? '' : g).toLowerCase();
+    if (s === 'male' || s === 'm' || s === '남' || s === '남성') return 'male';
+    if (s === 'female' || s === 'f' || s === '여' || s === '여성') return 'female';
+    return '';
+  }
+  function calcDaewoon(o, info) {
+    var gender = normalizeGender(o.gender);
+    var yearYang = (info.yStemIdx % 2) === 0; // 甲丙戊庚壬 = yang
+    var direction;
+    if (gender === 'male') direction = yearYang ? 'forward' : 'backward';
+    else if (gender === 'female') direction = yearYang ? 'backward' : 'forward';
+    else direction = 'forward'; // default when gender is not selected
+
+    var boundaryMs = direction === 'forward' ? info.nextTermMs : info.monthStartMs;
+    var days = Math.abs(boundaryMs - info.utcMs) / 86400000;
+    var totalMonths = Math.round(days * 4); // 1 day = 4 months (3 days = 1 year)
+    var startYears = Math.floor(totalMonths / 12);
+    var startMonths = totalMonths % 12;
+    var monthGz = gzIndexOf(info.monthStemIdx, info.monthBranchIdx);
+    var step = direction === 'forward' ? 1 : -1;
+    var cycles = [];
+    for (var i = 0; i < 9; i++) {
+      var idx = ((monthGz + step * (i + 1)) % 60 + 60) % 60;
+      var a0 = startYears + i * 10;
+      cycles.push({
+        index: i,
+        gzIndex: idx,
+        stemIdx: idx % 10,
+        branchIdx: idx % 12,
+        startAge: a0,
+        endAge: a0 + 9,
+        startYear: info.birthYear + a0,
+        endYear: info.birthYear + a0 + 9
+      });
+    }
+    return {
+      direction: direction,
+      gender: gender,
+      genderSpecified: gender !== '',
+      yearYang: yearYang,
+      daysToBoundary: Math.round(days * 100) / 100,
+      startAgeYears: startYears,
+      startAgeMonths: startMonths,
+      startAgeExact: Math.round((days / 3) * 100) / 100,
+      cycles: cycles
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────
   //  Main chart calculation
   // ─────────────────────────────────────────────────────────────
   /**
@@ -494,6 +556,7 @@ qiAccurate:function(w){
    *   dst                true → clock time was daylight saving time (UTC offset +60)
    *   useTST             true → adjust hour pillar with longitude + equation of time
    *   longitude          birth place longitude (east positive), degrees
+   *   gender             'male' | 'female' | '' → direction of the 10-year luck cycles
    */
   function calc(o) {
     var hasTime = !o.unknownTime;
@@ -589,10 +652,21 @@ qiAccurate:function(w){
       effectiveTime: pad2(Math.floor(effMin / 60)) + ':' + pad2(Math.round(effMin % 60))
     };
 
+    var daewoon = calcDaewoon(o, {
+      utcMs: utcMs,
+      yStemIdx: yStemIdx,
+      monthStemIdx: mStemIdx,
+      monthBranchIdx: mBranchIdx,
+      monthStartMs: bounds[mIdx],
+      nextTermMs: bounds[mIdx + 1],
+      birthYear: y
+    });
+
     return {
       pillars: pillars,
       dayMaster: dayStemIdx,
       elements: elements,
+      daewoon: daewoon,
       resolved: resolved
     };
   }
@@ -691,6 +765,8 @@ qiAccurate:function(w){
   var engine = {
     calc: calc,
     tenGod: tenGod,
+    gzIndexOf: gzIndexOf,
+    normalizeGender: normalizeGender,
     todayKst: todayKst,
     solarTermMs: solarTermMs,
     solarTermJD: solarTermJD,
