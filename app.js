@@ -23,7 +23,9 @@
 
   var LS = {
     get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
+    // v1.8.1 — remove ONE key only (never wipe the whole storage)
+    remove: function (k) { try { localStorage.removeItem(k); } catch (e) { /* private mode */ } }
   };
 
   // Initial language: an explicit tap on the EN · 한 toggle wins;
@@ -197,6 +199,7 @@
     updateDstRow();
     updateShareButton();
     updateKeyModalTexts();
+    renderRecent();
     if (state.chart) renderResult();
     else updateCompatMe();
   }
@@ -398,6 +401,9 @@
   function showHome() {
     $('#viewResult').classList.add('hidden');
     $('#viewHome').classList.remove('hidden');
+    // v1.8.1 — drop #/r/... so a reload stays on the clean home
+    clearHash();
+    renderRecent();
     window.scrollTo(0, 0);
   }
 
@@ -424,6 +430,8 @@
     if (errEl) errEl.textContent = '';
     syncBirthDate();
     updateDstRow();
+    // v1.8.1 — resetting the form also detaches the old reading from the URL
+    clearHash();
     try { $('#birthYear').focus(); } catch (e) { /* ignore */ }
   }
 
@@ -461,6 +469,12 @@
       g: i.gender === 'female' ? 'f' : (i.gender === 'male' ? 'm' : '')
     };
     try { history.replaceState(null, '', '#/r/' + b64urlEncode(JSON.stringify(payload))); } catch (e) { /* ignore */ }
+  }
+  // v1.8.1 — remove the #/r/... reading fragment (query string, if any, is kept)
+  function clearHash() {
+    try {
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) { /* ignore */ }
   }
   function restoreHash() {
     var h = location.hash || '';
@@ -542,6 +556,54 @@
     saveHash();
     showResult();
     return true;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  v1.8.1 — "View last reading" card on the clean home
+  //  Shown only when insaengspo_last_input exists. Deleting clears
+  //  ONLY the two saved-input keys (never unlock / language / art).
+  // ─────────────────────────────────────────────────────────────
+  function recentSummaryText(last) {
+    var s = C.stems[E.calc(last).dayMaster];
+    var dm = (s && s.title) ? (s.title[state.lang] || s.title.en) : '';
+    var suffix = t('recentDmSuffix');
+    var dateStr;
+    if (state.lang === 'ko') {
+      dateStr = last.y + '.' + pad2(last.m) + '.' + pad2(last.d);
+    } else {
+      try {
+        dateStr = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+          .format(new Date(last.y, last.m - 1, last.d));
+      } catch (e) { dateStr = last.y + '-' + pad2(last.m) + '-' + pad2(last.d); }
+    }
+    return dateStr + ' · ' + dm + ' ' + suffix;
+  }
+
+  function renderRecent() {
+    var card = $('#recentCard');
+    if (!card) return;
+    var last = loadLastInput();
+    var sumEl = $('#recentSummary');
+    if (!last) {
+      if (sumEl) sumEl.textContent = '';
+      card.hidden = true;
+      return;
+    }
+    if (sumEl) sumEl.textContent = recentSummaryText(last);
+    card.hidden = false;
+  }
+
+  // Only the explicit tap on the card opens the saved reading
+  function openRecentChart() {
+    if (!restoreLastInput()) { renderRecent(); return; }
+    restoreCompat();
+  }
+
+  function clearSavedRecord() {
+    LS.remove(LAST_INPUT_KEY);
+    LS.remove(COMPAT_PARTNER_KEY);
+    renderRecent();
+    showToast(t('recentDeleted'));
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -2058,6 +2120,10 @@
     if (checkAnotherBtn) checkAnotherBtn.addEventListener('click', goToAnotherChart);
     var clearFormBtn = $('#clearFormBtn');
     if (clearFormBtn) clearFormBtn.addEventListener('click', clearBirthForm);
+    var recentViewBtn = $('#recentViewBtn');
+    if (recentViewBtn) recentViewBtn.addEventListener('click', openRecentChart);
+    var recentDeleteBtn = $('#recentDeleteBtn');
+    if (recentDeleteBtn) recentDeleteBtn.addEventListener('click', clearSavedRecord);
     $('#brandLink').addEventListener('click', function (e) {
       e.preventDefault();
       if (state.chart) showHome(); else window.scrollTo(0, 0);
@@ -2195,11 +2261,16 @@
     bind();
     registerSW();
     var restored = restoreHash();
-    if (!restored) restored = restoreLastInput();
+    // v1.8.1 — clean entry (root / index.html / PWA relaunch) always lands on the
+    // empty home. Only a checkout-return link (?key= or ?unlock=) auto-restores the
+    // last chart, so a buyer never has to re-enter their birthday.
+    var checkoutReturn = !!(urlKey || URL_FLAGS.autoUnlock);
+    if (!restored && checkoutReturn) restored = restoreLastInput();
     if (!restored) {
       // Show home view by default
       $('#viewResult').classList.add('hidden');
       $('#viewHome').classList.remove('hidden');
+      renderRecent();
     } else {
       // returning visitor with a saved partner birthday → re-render the pair
       restoreCompat();
