@@ -2122,3 +2122,39 @@ html[lang="ko"] .compat-sec-sub { letter-spacing: 0; text-transform: none; font-
 .compat-sec-list li { font-size: 12.4px; line-height: 1.65; color: var(--cream-dim); word-break: keep-all; }
 .compat-sec-list li::marker { color: var(--gold); }
 .compat-disclaimer { margin-top: 14px; }
+
+/* ── Couple Compatibility Korean copy polish (v1.7.1) ──────────────────
+   keep-all stops Hangul from splitting mid-word, so a single syllable
+   (e.g. "부딪히며 빛나는 사 / 이") never drops onto a line by itself.
+   break-word is the safety net for one long unbroken token. */
+html[lang="ko"] .compat-keyword {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+html[lang="ko"] .compat-tagline,
+html[lang="ko"] .compat-summary,
+html[lang="ko"] .compat-highlight p,
+html[lang="ko"] .compat-locked-desc,
+html[lang="ko"] .compat-sec-p,
+html[lang="ko"] .compat-sec-list li,
+html[lang="ko"] .compat-lock-title,
+html[lang="ko"] .compat-ko-price-label,
+html[lang="ko"] .compat-locked-head h3,
+html[lang="ko"] .compat-sec-head h4,
+html[lang="ko"] .compat-sec-sub,
+html[lang="ko"] .compat-me-name,
+html[lang="ko"] .compat-person-body b,
+html[lang="ko"] .compat-person-body small,
+html[lang="ko"] #compatSection .fine {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+html[lang="ko"] .compat-tagline,
+html[lang="ko"] .compat-summary,
+html[lang="ko"] .compat-highlight p,
+html[lang="ko"] .compat-locked-desc,
+html[lang="ko"] .compat-sec-p,
+html[lang="ko"] .compat-sec-list li { text-wrap: pretty; }
+/* Slightly larger KO person subtitle so "강철 검(금)" stays legible at 390px */
+html[lang="ko"] .compat-person-body small { font-size: 11px; line-height: 1.35; }

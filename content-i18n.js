@@ -677,10 +677,10 @@
       },
       { // 6 庚
         element: 'metal', yinYang: { en: 'Yang Metal', ko: '양금' },
-        title: { en: 'Geng Metal', ko: '경금' }, name: { en: 'The Sword', ko: '강철 검' },
+        title: { en: 'Geng Metal', ko: '경금' }, name: { en: 'The Sword', ko: '강철 칼' },
         story: {
           en: 'You are the sword — forged, clear-cut, and honest to the point of being startling. You cut through nonsense fast and hate wasted motion. People trust you with the hard decisions because you don’t flinch. A sword is judged by what it protects, not just how it shines: the moment you aim your bluntness at a problem instead of a person, you are unstoppable.',
-          ko: '당신은 강철 검입니다. 단단하고 명확하며, 놀랄 만큼 솔직합니다. 군더더기를 빠르게 잘라 내고, 헛된 움직임을 싫어하죠. 사람들이 어려운 결정을 당신에게 맡기는 이유는, 당신이 흔들리지 않기 때문입니다. 검이 아름다운 이유는 빛나는 것만이 아니라 무엇을 지키는지에 있습니다. 직설을 사람이 아니라 문제에 겨누는 순간, 누구도 당신을 막을 수 없어요.'
+          ko: '당신은 강철 칼입니다. 단단하고 명확하며, 놀랄 만큼 솔직합니다. 군더더기를 빠르게 잘라 내고, 헛된 움직임을 싫어하죠. 사람들이 어려운 결정을 당신에게 맡기는 이유는, 당신이 흔들리지 않기 때문입니다. 칼이 아름다운 이유는 빛나는 것만이 아니라 무엇을 지키는지에 있습니다. 직설을 사람이 아니라 문제에 겨누는 순간, 누구도 당신을 막을 수 없어요.'
         },
         strengths: { en: ['Decisive, clear and direct', 'Loyal to principles and to the team', 'Brave under pressure'], ko: ['결단력 있고 명확한 표현', '원칙과 팀에 대한 의리', '압박 앞에서 흔들리지 않는 용기'] },
         love: { en: 'You are fiercely protective and refreshingly honest. Soften the blade with tone — what you mean as truth can land as a cut.', ko: '지키는 마음이 강하고 솔직함이 시원해요. 다만 말투의 칼끝을 살짝 무디게 해 주세요. 진심이 상처로 닿는 순간이 있으니까요.' },
